@@ -21,7 +21,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.2.1" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.2.2" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -389,6 +389,11 @@ local function RegisterFeed()
     -- strand on the bar after a /reload.
     IGOLD.dataObject = LDB:NewDataObject(IGOLD.NAME, {
         type = "data source",
+        -- TitanLDB looks up this plugin's .toc metadata (X-Category,
+        -- Version, Notes) under obj.tocname or the object name; the
+        -- object name is the full display name, not the folder name,
+        -- so without tocname every lookup misses (TitanLDB.lua).
+        tocname = "IdealGoldOverviewLiveDisplay",
         text = IGOLD.BarText(),
         label = "IGOLD",
         icon = "Interface\\Icons\\INV_Misc_Coin_02",
