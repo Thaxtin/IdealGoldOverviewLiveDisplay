@@ -4,11 +4,14 @@
 -- No window, no minimap button, no settings.
 --
 -- SOURCE OF TRUTH (spec, HQ fix 2): the date-keyed daily bucket is the
--- ONLY number ever displayed. On PLAYER_MONEY the delta goes into
--- daily[date("%Y-%m-%d")]; today / yesterday / week / month all read
--- back out of those buckets. The day-start snapshot (dayStart) only
--- seeds the day — it is a baseline, never a second display number, and
--- when the two could disagree the BUCKET wins, everywhere.
+-- ONLY source for every NET ever displayed. On PLAYER_MONEY the delta
+-- goes into daily[date("%Y-%m-%d")]; today / yesterday / week / month
+-- (and the session locals) all read back out of that funnel. The bar
+-- itself shows the character's total balance — a reading, not a net —
+-- coloured by today's bucket: green up, red down, plain at zero. The
+-- day-start snapshot (dayStart) only seeds the day — it is a baseline,
+-- never a second competing net, and when the two could disagree the
+-- BUCKET wins, everywhere.
 --
 -- Characters are keyed by UnitGUID("player") — never by realm string
 -- (the Nov 20 Forever hotfix split realm-keyed histories in the field).
@@ -18,7 +21,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.1.0" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.2.0" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -74,6 +77,17 @@ function IGOLD.ColourNet(copper)
         return "|cffff3333" .. IGOLD.FormatMoney(copper) .. "|r"
     end
     return IGOLD.FormatMoney(0)
+end
+
+-- A per-hour rate coloured like a net, with the "/hr" inside the colour.
+function IGOLD.ColourPerHour(copper)
+    copper = tonumber(copper) or 0
+    if copper > 0 then
+        return "|cff33ff33+" .. IGOLD.FormatMoney(copper) .. "/hr|r"
+    elseif copper < 0 then
+        return "|cffff3333" .. IGOLD.FormatMoney(copper) .. "/hr|r"
+    end
+    return IGOLD.FormatMoney(0) .. "/hr"
 end
 
 -- ---------------------------------------------------------------------------
@@ -207,6 +221,32 @@ end
 -- ---------------------------------------------------------------------------
 IGOLD.lastGold = nil
 
+-- Session state (spec S1): memory locals only — no storage, no extra
+-- events. The start stamp is GetTime() captured at login; the net
+-- accumulates inside the same PLAYER_MONEY funnel as the bucket, from
+-- the same delta. A /reload resets both, honestly, like any session.
+IGOLD.sessionNet = 0
+IGOLD.sessionStart = nil
+
+function IGOLD.SessionNet()
+    return IGOLD.sessionNet or 0
+end
+
+function IGOLD.SessionElapsed()
+    if not IGOLD.sessionStart or type(GetTime) ~= "function" then return 0 end
+    local elapsed = GetTime() - IGOLD.sessionStart
+    if elapsed < 0 then return 0 end
+    return elapsed
+end
+
+-- Session net per hour (spec S2): nil until a full minute has elapsed,
+-- so the first seconds never produce an absurd rate.
+function IGOLD.PerHourNet()
+    local elapsed = IGOLD.SessionElapsed()
+    if elapsed < 60 then return nil end
+    return math.floor(IGOLD.SessionNet() * 3600 / elapsed)
+end
+
 function IGOLD.OnMoneyChanged()
     local record = IGOLD.GetRecord(true)
     if not record then return end
@@ -224,6 +264,7 @@ function IGOLD.OnMoneyChanged()
         IGOLD.EnsureDayStart(record, balance - delta)
         local key = IGOLD.TodayKey()
         record.daily[key] = (record.daily[key] or 0) + delta
+        IGOLD.sessionNet = IGOLD.SessionNet() + delta
     end
     IGOLD.UpdateText()
 end
@@ -231,10 +272,35 @@ end
 -- ---------------------------------------------------------------------------
 -- The LDB feed: a data source (not a launcher). Its text IS the product.
 -- ---------------------------------------------------------------------------
+-- The bar text (build two, Thaxtin's call): the current character's
+-- TOTAL gold — the balance itself — coloured by today's bucket: green
+-- on a plus day, red on a minus day, plain at zero. The bucket stays
+-- the only source for the colour's NET; the balance is a reading.
+function IGOLD.BarText()
+    local record = nil
+    if IGOLD.db then record = IGOLD.GetRecord(false) end
+    local balance
+    if record and record.lastBalance ~= nil then
+        balance = record.lastBalance
+    elseif type(GetMoney) == "function" then
+        balance = GetMoney() or 0
+    else
+        balance = 0
+    end
+    local net = IGOLD.TodayNet(record)
+    if net > 0 then
+        return "|cff33ff33" .. IGOLD.FormatMoney(balance) .. "|r"
+    elseif net < 0 then
+        return "|cffff3333" .. IGOLD.FormatMoney(balance) .. "|r"
+    end
+    return IGOLD.FormatMoney(balance)
+end
+
+-- ONE function owns the bar text everywhere it is set. Safe to call
+-- before the feed is registered and before the DB exists.
 function IGOLD.UpdateText()
     if IGOLD.dataObject then
-        local record = IGOLD.GetRecord(false)
-        IGOLD.dataObject.text = IGOLD.ColourNet(IGOLD.TodayNet(record))
+        IGOLD.dataObject.text = IGOLD.BarText()
     end
 end
 
@@ -243,9 +309,19 @@ function IGOLD.BuildTooltip(tooltip)
     local record = IGOLD.GetRecord(false)
     tooltip:AddLine(IGOLD.NAME .. " " .. DisplayVersion())
     tooltip:AddDoubleLine("Today", IGOLD.ColourNet(IGOLD.TodayNet(record)), 1, 1, 1, 1, 1, 1)
+    local dayStart = 0
+    if record and record.dayStart then
+        dayStart = record.dayStart[IGOLD.TodayKey()] or 0
+    end
+    tooltip:AddDoubleLine("Starting gold", IGOLD.FormatMoney(dayStart), 1, 1, 1, 1, 1, 1)
     tooltip:AddDoubleLine("Yesterday", IGOLD.ColourNet(IGOLD.YesterdayNet(record)), 1, 1, 1, 1, 1, 1)
     tooltip:AddDoubleLine("This week", IGOLD.ColourNet(IGOLD.WeekNet(record)), 1, 1, 1, 1, 1, 1)
     tooltip:AddDoubleLine("This month", IGOLD.ColourNet(IGOLD.MonthNet(record)), 1, 1, 1, 1, 1, 1)
+    tooltip:AddDoubleLine("Session", IGOLD.ColourNet(IGOLD.SessionNet()), 1, 1, 1, 1, 1, 1)
+    local perHour = IGOLD.PerHourNet()
+    if perHour ~= nil then
+        tooltip:AddDoubleLine("Per hour", IGOLD.ColourPerHour(perHour), 1, 1, 1, 1, 1, 1)
+    end
     tooltip:AddLine(" ")
     tooltip:AddLine("Characters (balances are last known):")
     -- Every character the addon has seen, in name order. Other
@@ -265,7 +341,23 @@ function IGOLD.BuildTooltip(tooltip)
         end
         tooltip:AddDoubleLine(tostring(rec.name or "Unknown"), right, 1, 1, 1, 1, 1, 1)
     end
+    -- Every character the addon has seen, current one included (S3).
+    local total = 0
+    for _, rec in ipairs(rows) do total = total + (rec.lastBalance or 0) end
+    tooltip:AddDoubleLine("Total — all characters (last known)", IGOLD.FormatMoney(total), 1, 1, 1, 1, 1, 1)
     tooltip:AddLine("Today counts from first sight each day.", 0.7, 0.7, 0.7)
+end
+
+-- Right-click hands the frame to Titan Panel's own default menu —
+-- the label/icon toggles every Titan plugin gets (studied in Titan's
+-- source: TitanLDB forwards (frame, button) to the object's OnClick,
+-- and TitanPanelRightClickMenu_Toggle builds the menu from the
+-- frame's registry). Guarded: a silent no-op on any other LDB display,
+-- when Titan is absent, and for every other button.
+function IGOLD.OnFeedClick(frame, button)
+    if button ~= "RightButton" then return end
+    local toggle = TitanPanelRightClickMenu_Toggle
+    if type(toggle) == "function" then toggle(frame) end
 end
 
 local function RegisterFeed()
@@ -277,12 +369,17 @@ local function RegisterFeed()
         IGOLD.dataObject = existing
         return
     end
+    -- The object is BORN with the real bar text (S5): the record and
+    -- balance are initialised before this runs at login, so there is
+    -- no placeholder for Titan's create-then-subscribe ordering to
+    -- strand on the bar after a /reload.
     IGOLD.dataObject = LDB:NewDataObject(IGOLD.NAME, {
         type = "data source",
-        text = IGOLD.ColourNet(0),
-        label = IGOLD.NAME,
+        text = IGOLD.BarText(),
+        label = "IGOLD",
         icon = "Interface\\Icons\\INV_Misc_Coin_02",
         OnTooltipShow = function(tooltip) IGOLD.BuildTooltip(tooltip) end,
+        OnClick = function(frame, button) IGOLD.OnFeedClick(frame, button) end,
     })
 end
 
@@ -291,6 +388,9 @@ function IGOLD.OnLogin()
     local balance = GetMoney()
     -- Re-seed: whatever the balance is now is the baseline, never a delta.
     IGOLD.lastGold = balance
+    -- Session clock starts here (S1); the net starts clean each login.
+    IGOLD.sessionNet = 0
+    IGOLD.sessionStart = (type(GetTime) == "function" and GetTime()) or nil
     if record then
         record.lastBalance = balance
         IGOLD.EnsureDayStart(record, balance)
@@ -306,24 +406,30 @@ SLASH_IGOLD1 = "/igold"
 if type(SlashCmdList) == "table" then
     SlashCmdList["IGOLD"] = function()
         local record = IGOLD.GetRecord(false)
-        IGOLD.Print(IGOLD.NAME .. " " .. DisplayVersion() ..
+        IGOLD.Print(DisplayVersion() ..
             " — today's net: " .. IGOLD.FormatMoney(IGOLD.TodayNet(record)) ..
             ". Enable it on Titan Panel; there is nothing to set up.")
     end
 end
 
 -- ---------------------------------------------------------------------------
--- Events: one frame, three events, nothing else.
+-- Events: one frame, four events, nothing else. PLAYER_ENTERING_WORLD
+-- is the S5 re-assert: it re-sets the bar text through the same single
+-- UpdateText, after Titan has subscribed to the feed, so a /reload can
+-- never leave the bar stranded on a stale reading.
 -- ---------------------------------------------------------------------------
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("PLAYER_MONEY")
 frame:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
         IGOLD.InitDB()
     elseif event == "PLAYER_LOGIN" then
         IGOLD.OnLogin()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        IGOLD.UpdateText()
     elseif event == "PLAYER_MONEY" then
         IGOLD.OnMoneyChanged()
     end
