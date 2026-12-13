@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Ideal Gold Overview, Live Display
+## Notes: Ideal Gold Overview, Live Display shows today's net gold — daily, not session — on Titan Panel and any LibDataBroker display, in WoW Forever. No window, no setup: install, enable it on the bar, done.
+## Author: Thaxtin
+## Version: 0.1.0
+## SavedVariables: IdealGoldOverviewLiveDisplayDB
+## X-Curse-Project-ID:
+## X-Wago-ID:
+
+embeds.xml
+IdealGoldOverviewLiveDisplay.lua
