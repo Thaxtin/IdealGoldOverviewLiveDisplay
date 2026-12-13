@@ -21,7 +21,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.2.0" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.2.1" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -348,14 +348,28 @@ function IGOLD.BuildTooltip(tooltip)
     tooltip:AddLine("Today counts from first sight each day.", 0.7, 0.7, 0.7)
 end
 
--- Right-click hands the frame to Titan Panel's own default menu —
--- the label/icon toggles every Titan plugin gets (studied in Titan's
--- source: TitanLDB forwards (frame, button) to the object's OnClick,
--- and TitanPanelRightClickMenu_Toggle builds the menu from the
--- frame's registry). Guarded: a silent no-op on any other LDB display,
--- when Titan is absent, and for every other button.
+-- Right-click: Titan Panel leaves LDB plugins to control their own
+-- menus (TitanMenu.lua's own header says so, and TitanLDB.lua builds
+-- the registry for an LDB object with NO menu function — so the old
+-- TitanPanelRightClickMenu_Toggle path, which resolves to a
+-- per-plugin global Prepare function, has nothing to resolve to for
+-- an LDB object and the toggle is dead, as proven live on v0.2.0).
+-- Titan's current scheme is Titan_Menu: AddContextMenu(frame, gen)
+-- builds the root menu and appends the standard control vars itself
+-- (the label/icon toggles, right-side, Hide — TitanMenu.lua), so the
+-- generator adds NOTHING of IGOLD's own; this feed has no menu items
+-- of its own. Fallback: the legacy toggle, guarded, for older Titan
+-- builds. Guarded throughout: a silent no-op on any other LDB
+-- display, when Titan is absent, and for every other button.
+local function EmptyMenuGenerator() end
+
 function IGOLD.OnFeedClick(frame, button)
     if button ~= "RightButton" then return end
+    local titanMenu = Titan_Menu
+    if type(titanMenu) == "table" and type(titanMenu.AddContextMenu) == "function" then
+        titanMenu.AddContextMenu(frame, EmptyMenuGenerator)
+        return
+    end
     local toggle = TitanPanelRightClickMenu_Toggle
     if type(toggle) == "function" then toggle(frame) end
 end
