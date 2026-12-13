@@ -21,7 +21,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.2.2" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.2.3" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -361,10 +361,29 @@ end
 -- of its own. Fallback: the legacy toggle, guarded, for older Titan
 -- builds. Guarded throughout: a silent no-op on any other LDB
 -- display, when Titan is absent, and for every other button.
+--
+-- Before the menu opens, the hover tooltip is hidden (live fix,
+-- v0.2.3): on v0.2.2 the menu opened BEHIND the still-visible hover
+-- tooltip and was finicky to bring to the front. Titan 9.3.7 shows
+-- LDB hovers in its own TitanPanelTooltip frame, not GameTooltip,
+-- and Titan's own plugin click handler hides that frame on click
+-- (TitanTemplate.lua ends Titan_G.plugins.OnClick with
+-- TitanPanelTooltip:Hide()) — the first hide below mirrors Titan's
+-- native behaviour. The second hide covers non-Titan LDB displays,
+-- which show our OnTooltipShow in the plain GameTooltip. Both hides
+-- are guarded: silent no-ops wherever the frame doesn't exist.
 local function EmptyMenuGenerator() end
 
 function IGOLD.OnFeedClick(frame, button)
     if button ~= "RightButton" then return end
+    local titanTooltip = TitanPanelTooltip
+    if titanTooltip and type(titanTooltip.Hide) == "function" then
+        titanTooltip:Hide()
+    end
+    local gameTooltip = GameTooltip
+    if gameTooltip and type(gameTooltip.Hide) == "function" then
+        gameTooltip:Hide()
+    end
     local titanMenu = Titan_Menu
     if type(titanMenu) == "table" and type(titanMenu.AddContextMenu) == "function" then
         titanMenu.AddContextMenu(frame, EmptyMenuGenerator)
