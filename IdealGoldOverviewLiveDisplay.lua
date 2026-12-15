@@ -21,7 +21,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.2.3" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.2.4" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -108,10 +108,69 @@ function IGOLD.YesterdayKey()
 end
 
 -- ---------------------------------------------------------------------------
+-- Anomaly log (v0.2.4 — family rule: non-shipping builds log by
+-- default). Quiet diagnostic notes in our own SavedVariables: guard
+-- hits, unreadable values, readings that surprise. Anomalies only —
+-- a normal day writes NOTHING. Never prints, never errors. The cap
+-- is part of the rule: 50 entries, the oldest fall off.
+-- ---------------------------------------------------------------------------
+local LOG_CAP = 50
+
+function IGOLD.LogAnomaly(kind, message)
+    pcall(function()
+        if not IGOLD.db then return end
+        if type(IGOLD.db.log) ~= "table" then IGOLD.db.log = {} end
+        local log = IGOLD.db.log
+        log[#log + 1] = {
+            v = DisplayVersion(),
+            d = IGOLD.TodayKey(),
+            k = tostring(kind),
+            m = tostring(message),
+        }
+        while #log > LOG_CAP do table.remove(log, 1) end
+    end)
+end
+
+-- Secret-value guard (family rule: on this client any value the game
+-- API hands an addon is secret until proven plain, and the check
+-- comes before comparing, storing, or indexing it). A secret value
+-- logs one "secret" note and reads back as nil, so the caller takes
+-- exactly the path it already takes when the value is unavailable.
+function IGOLD.PlainValue(value, what)
+    if type(issecretvalue) == "function" and issecretvalue(value) then
+        IGOLD.LogAnomaly("secret", tostring(what) .. " arrived secret")
+        return nil
+    end
+    return value
+end
+
+-- The date moving backwards — a clock change, a timezone shift the
+-- wrong way. The buckets are honest ISO keys, so nothing breaks and
+-- behaviour is unchanged; but it is surprising, so it is noted, once
+-- per session. The last seen key lives in the DB so the comparison
+-- survives a /reload.
+IGOLD.clockLogged = false
+
+local function CheckDateKey()
+    if not IGOLD.db then return end
+    local today = IGOLD.TodayKey()
+    local last = IGOLD.db.lastDateKey
+    if type(last) == "string" and today < last then
+        if not IGOLD.clockLogged then
+            IGOLD.clockLogged = true
+            IGOLD.LogAnomaly("clock",
+                "today " .. today .. " is before last seen " .. last)
+        end
+    else
+        IGOLD.db.lastDateKey = today
+    end
+end
+
+-- ---------------------------------------------------------------------------
 -- SavedVariables. Defaults are deep-merged, never overwritten: an
 -- existing DB keeps every character record it already holds.
 -- ---------------------------------------------------------------------------
-local DEFAULTS = { characters = {} }
+local DEFAULTS = { characters = {}, log = {} }
 
 local function DeepMerge(dst, src)
     for k, v in pairs(src) do
@@ -128,6 +187,7 @@ function IGOLD.InitDB()
     if type(_G[DB_NAME]) ~= "table" then _G[DB_NAME] = {} end
     DeepMerge(_G[DB_NAME], DEFAULTS)
     IGOLD.db = _G[DB_NAME]
+    CheckDateKey()
     return IGOLD.db
 end
 
@@ -135,7 +195,7 @@ end
 -- fallback if a GUID is ever nil. NEVER the realm string.
 function IGOLD.GetCharKey()
     if type(UnitGUID) == "function" then
-        local guid = UnitGUID("player")
+        local guid = IGOLD.PlainValue(UnitGUID("player"), "UnitGUID")
         if guid and guid ~= "" then return guid end
     end
     if type(UnitName) == "function" then
@@ -153,7 +213,7 @@ function IGOLD.GetRecord(create)
         if not create then return nil, key end
         record = {
             name = (type(UnitName) == "function" and UnitName("player")) or key,
-            lastBalance = (type(GetMoney) == "function" and GetMoney()) or 0,
+            lastBalance = (type(GetMoney) == "function" and IGOLD.PlainValue(GetMoney(), "GetMoney")) or 0,
             dayStart = {},
             daily = {},
         }
@@ -248,9 +308,15 @@ function IGOLD.PerHourNet()
 end
 
 function IGOLD.OnMoneyChanged()
+    CheckDateKey()
     local record = IGOLD.GetRecord(true)
     if not record then return end
-    local balance = GetMoney()
+    local balance = IGOLD.PlainValue(GetMoney(), "GetMoney")
+    if balance == nil then
+        -- Secret (unreadable) money: skip this refresh quietly and
+        -- keep the last known state — no delta, no text change.
+        return
+    end
     if IGOLD.lastGold == nil then
         -- Never seeded (should not happen after login): seed, don't count.
         IGOLD.lastGold = balance
@@ -283,7 +349,7 @@ function IGOLD.BarText()
     if record and record.lastBalance ~= nil then
         balance = record.lastBalance
     elseif type(GetMoney) == "function" then
-        balance = GetMoney() or 0
+        balance = IGOLD.PlainValue(GetMoney(), "GetMoney") or 0
     else
         balance = 0
     end
@@ -394,9 +460,15 @@ function IGOLD.OnFeedClick(frame, button)
 end
 
 local function RegisterFeed()
-    if not LibStub then return end -- LibStub is a callable table, not a function
+    if not LibStub then -- LibStub is a callable table, not a function
+        IGOLD.LogAnomaly("ldb", "LibStub unavailable; feed not registered")
+        return
+    end
     local ok, LDB = pcall(LibStub, "LibDataBroker-1.1", true)
-    if not ok or not LDB or not LDB.NewDataObject then return end
+    if not ok or not LDB or not LDB.NewDataObject then
+        IGOLD.LogAnomaly("ldb", "LibDataBroker-1.1 unavailable; feed not registered")
+        return
+    end
     local existing = LDB:GetDataObjectByName(IGOLD.NAME)
     if existing then
         IGOLD.dataObject = existing
@@ -423,13 +495,16 @@ end
 
 function IGOLD.OnLogin()
     local record = IGOLD.GetRecord(true)
-    local balance = GetMoney()
+    local balance = IGOLD.PlainValue(GetMoney(), "GetMoney")
     -- Re-seed: whatever the balance is now is the baseline, never a delta.
+    -- A secret balance leaves lastGold unseeded (nil); the first plain
+    -- money event then seeds it, exactly like the never-seeded path in
+    -- the funnel — and the record keeps its last known balance.
     IGOLD.lastGold = balance
     -- Session clock starts here (S1); the net starts clean each login.
     IGOLD.sessionNet = 0
     IGOLD.sessionStart = (type(GetTime) == "function" and GetTime()) or nil
-    if record then
+    if record and balance ~= nil then
         record.lastBalance = balance
         IGOLD.EnsureDayStart(record, balance)
     end
