@@ -21,7 +21,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.2.4" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.2.5" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -167,6 +167,82 @@ local function CheckDateKey()
 end
 
 -- ---------------------------------------------------------------------------
+-- Retention prune (v0.2.5): the daily buckets are the one store that
+-- grows on its own — two small numbers a day per character, forever,
+-- if nothing trims them. At login, once per session, buckets older
+-- than the retention window are deleted, for every character.
+-- GoldLedger prunes at 365 days; IGOLD keeps 730 — the ~2-year cap
+-- the spec contemplated — so a long history stays on record while
+-- the file stays bounded. ONLY daily buckets are pruned: day-start
+-- snapshots, balances, session state and the anomaly log are never
+-- touched, and a removal leaves exactly one "prune" note in the log
+-- (no removals, no note). The whole pass is defensive: a key that
+-- does not parse as a real date is left alone, and nothing in here
+-- may error the login path.
+-- ---------------------------------------------------------------------------
+local RETENTION_DAYS = 730
+
+-- A date key as a day number (days-from-civil): pure arithmetic on
+-- the parsed key, so the age comparison is exact across year
+-- boundaries, leap years and DST — no clock reads, no string tricks.
+-- Returns nil for anything that is not a well-formed, real YYYY-MM-DD
+-- date.
+local DAYS_IN_MONTH = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
+
+local function DayNumber(key)
+    if type(key) ~= "string" then return nil end
+    local ys, ms, ds = key:match("^(%d%d%d%d)-(%d%d)-(%d%d)$")
+    if not ys then return nil end
+    local y, m, d = tonumber(ys), tonumber(ms), tonumber(ds)
+    if m < 1 or m > 12 or d < 1 then return nil end
+    local dim = DAYS_IN_MONTH[m]
+    if m == 2 and y % 4 == 0 and (y % 100 ~= 0 or y % 400 == 0) then dim = 29 end
+    if d > dim then return nil end
+    if m <= 2 then y = y - 1 end
+    local era = math.floor(y / 400)
+    local yoe = y - era * 400
+    local doy = math.floor((153 * ((m + 9) % 12) + 2) / 5) + d - 1
+    local doe = yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy
+    return era * 146097 + doe
+end
+
+IGOLD.pruned = false
+
+function IGOLD.PruneDaily()
+    if IGOLD.pruned then return end
+    IGOLD.pruned = true
+    if not IGOLD.db or type(IGOLD.db.characters) ~= "table" then return end
+    local today = DayNumber(IGOLD.TodayKey())
+    if not today then return end
+    local removed = 0
+    local ok = pcall(function()
+        for _, record in pairs(IGOLD.db.characters) do
+            if type(record) == "table" and type(record.daily) == "table" then
+                local stale = {}
+                for key in pairs(record.daily) do
+                    local day = DayNumber(key)
+                    -- Older than the window: strictly more than
+                    -- RETENTION_DAYS before today. A bucket exactly
+                    -- RETENTION_DAYS old is still inside it.
+                    if day and (today - day) > RETENTION_DAYS then
+                        stale[#stale + 1] = key
+                    end
+                end
+                for _, key in ipairs(stale) do
+                    record.daily[key] = nil
+                    removed = removed + 1
+                end
+            end
+        end
+    end)
+    if ok and removed > 0 then
+        IGOLD.LogAnomaly("prune",
+            ("pruned %d daily bucket(s) older than %d days")
+                :format(removed, RETENTION_DAYS))
+    end
+end
+
+-- ---------------------------------------------------------------------------
 -- SavedVariables. Defaults are deep-merged, never overwritten: an
 -- existing DB keeps every character record it already holds.
 -- ---------------------------------------------------------------------------
@@ -188,6 +264,7 @@ function IGOLD.InitDB()
     DeepMerge(_G[DB_NAME], DEFAULTS)
     IGOLD.db = _G[DB_NAME]
     CheckDateKey()
+    IGOLD.PruneDaily()
     return IGOLD.db
 end
 
