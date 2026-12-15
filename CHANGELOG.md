@@ -1,0 +1,30 @@
+# Ideal Gold Overview, Live Display — Changelog
+
+## 0.3.0 — 2026-12-15
+- IGOLD no longer needs Titan Panel. The core is now a small standalone bar showing your current character's gold, coloured by the day's net — auto-sized to the amount (a new character shows 0g 0s 0c).
+- First install, the bar sits in the middle of the screen with "Shift left click to move" on it; the note disappears after the first move. Shift-left-click drags, shift-right-click hides/unhides. No auto-hide, ever.
+- The Titan Panel plugin is now a separate piece that reads from the core — same numbers, same tooltip (without the bar's movement reminders). Shift-right-click on the Titan button also hides/unhides the bar.
+- New What's New / About panel, opened by left-clicking the bar or the Titan button.
+- Titan's plugin list now shows the full name, and both tooltips open with "IGOLD 0.3.0".
+
+## 0.2.5 — 2026-12-14
+- Daily records older than about two years are now pruned at login, so the saved data stays lean.
+
+## 0.2.4 — 2026-12-14
+- Quiet diagnostic notes for odd readings (kept in the addon's saved data, capped, anomalies only), and hardening against unreadable game values.
+
+## 0.2.3 — 2026-12-13
+- Fixed: right-clicking the Titan button left the hover tooltip sitting in front of Titan's menu.
+
+## 0.2.2 — 2026-12-13
+- Fixed: IGOLD now files under Information in Titan's plugin list, with its version showing.
+
+## 0.2.1 — 2026-12-13
+- Fixed: right-click on the Titan button now opens Titan's standard menu.
+
+## 0.2.0 — 2026-12-13
+- The bar now shows your total gold, coloured green or red by the day's net.
+- Tooltip gained Starting gold, Session, Per hour, and an all-characters total.
+
+## 0.1.0 — 2026-12-13
+- First build: daily gold tracking as a Titan Panel / data-broker plugin.
