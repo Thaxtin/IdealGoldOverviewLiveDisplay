@@ -1,7 +1,10 @@
 -- Ideal Gold Overview, Live Display — IdealGoldOverviewLiveDisplay.lua
--- A featherweight LibDataBroker data source whose only job is showing
--- DAILY gold — today's net — on Titan Panel (or any LDB display).
--- No window, no minimap button, no settings.
+-- A featherweight addon whose only job is showing DAILY gold — today's
+-- net — in WoW Forever. The CORE is the addon: it owns all the money
+-- tracking and a small standalone bar that shows the current
+-- character's gold anywhere on screen. The Titan Panel piece lives in
+-- IdealGoldOverviewLiveDisplay_Titan.lua and only ever reads what the
+-- core already knows — one source of truth, no second set of stats.
 --
 -- SOURCE OF TRUTH (spec, HQ fix 2): the date-keyed daily bucket is the
 -- ONLY source for every NET ever displayed. On PLAYER_MONEY the delta
@@ -21,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.2.5" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.3.0" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -42,6 +45,11 @@ function IGOLD.Print(msg)
         frame:AddMessage("|cffffd100" .. IGOLD.NAME .. ":|r " .. tostring(msg))
     end
 end
+
+local function ShiftDown()
+    return type(IsShiftKeyDown) == "function" and IsShiftKeyDown()
+end
+IGOLD.ShiftDown = ShiftDown
 
 -- ---------------------------------------------------------------------------
 -- Money formatting: the game's coin conventions — a copper amount broken
@@ -88,6 +96,16 @@ function IGOLD.ColourPerHour(copper)
         return "|cffff3333" .. IGOLD.FormatMoney(copper) .. "/hr|r"
     end
     return IGOLD.FormatMoney(0) .. "/hr"
+end
+
+-- An amount text coloured by a day net: green up, red down, plain at 0.
+local function ColourAmount(amount, net)
+    if net > 0 then
+        return "|cff33ff33" .. amount .. "|r"
+    elseif net < 0 then
+        return "|cffff3333" .. amount .. "|r"
+    end
+    return amount
 end
 
 -- ---------------------------------------------------------------------------
@@ -244,9 +262,11 @@ end
 
 -- ---------------------------------------------------------------------------
 -- SavedVariables. Defaults are deep-merged, never overwritten: an
--- existing DB keeps every character record it already holds.
+-- existing DB keeps every character record it already holds. The `ui`
+-- table is account-wide UI preference (anchor position / hidden /
+-- moved) — NOT per character; character records are untouched by it.
 -- ---------------------------------------------------------------------------
-local DEFAULTS = { characters = {}, log = {} }
+local DEFAULTS = { characters = {}, log = {}, ui = {} }
 
 local function DeepMerge(dst, src)
     for k, v in pairs(src) do
@@ -266,6 +286,13 @@ function IGOLD.InitDB()
     CheckDateKey()
     IGOLD.PruneDaily()
     return IGOLD.db
+end
+
+-- The account-wide UI prefs table (anchor state), or nil pre-DB.
+function IGOLD.UI()
+    if not IGOLD.db then return nil end
+    if type(IGOLD.db.ui) ~= "table" then IGOLD.db.ui = {} end
+    return IGOLD.db.ui
 end
 
 -- Character key: the GUID the game can't rename. UnitName is the
@@ -413,8 +440,18 @@ function IGOLD.OnMoneyChanged()
 end
 
 -- ---------------------------------------------------------------------------
--- The LDB feed: a data source (not a launcher). Its text IS the product.
+-- Display text. ONE source for every surface: the Titan feed's text,
+-- the standalone bar's text and both tooltips all read through here.
 -- ---------------------------------------------------------------------------
+local function CurrentBalance(record)
+    if record and record.lastBalance ~= nil then
+        return record.lastBalance
+    elseif type(GetMoney) == "function" then
+        return IGOLD.PlainValue(GetMoney(), "GetMoney") or 0
+    end
+    return 0
+end
+
 -- The bar text (build two, Thaxtin's call): the current character's
 -- TOTAL gold — the balance itself — coloured by today's bucket: green
 -- on a plus day, red on a minus day, plain at zero. The bucket stays
@@ -422,35 +459,51 @@ end
 function IGOLD.BarText()
     local record = nil
     if IGOLD.db then record = IGOLD.GetRecord(false) end
-    local balance
-    if record and record.lastBalance ~= nil then
-        balance = record.lastBalance
-    elseif type(GetMoney) == "function" then
-        balance = IGOLD.PlainValue(GetMoney(), "GetMoney") or 0
-    else
-        balance = 0
-    end
-    local net = IGOLD.TodayNet(record)
-    if net > 0 then
-        return "|cff33ff33" .. IGOLD.FormatMoney(balance) .. "|r"
-    elseif net < 0 then
-        return "|cffff3333" .. IGOLD.FormatMoney(balance) .. "|r"
-    end
-    return IGOLD.FormatMoney(balance)
+    return ColourAmount(IGOLD.FormatMoney(CurrentBalance(record)),
+        IGOLD.TodayNet(record))
 end
 
--- ONE function owns the bar text everywhere it is set. Safe to call
--- before the feed is registered and before the DB exists.
+-- The standalone bar's text: the same reading as the feed, with two
+-- anchor-only differences. A balance of exactly zero renders in full
+-- ("0g 0s 0c") so the bar always has a real size to see and grab —
+-- a brand-new character included. And until the player has moved the
+-- bar once, the first-run hint rides on the bar itself.
+function IGOLD.AnchorText()
+    local record = nil
+    if IGOLD.db then record = IGOLD.GetRecord(false) end
+    local balance = CurrentBalance(record)
+    local amount
+    if balance == 0 then
+        amount = "0g 0s 0c"
+    else
+        amount = IGOLD.FormatMoney(balance)
+    end
+    local text = ColourAmount(amount, IGOLD.TodayNet(record))
+    local ui = IGOLD.db and IGOLD.db.ui
+    if type(ui) == "table" and not ui.moved then
+        text = text .. "  Shift left click to move"
+    end
+    return text
+end
+
+-- ONE function owns the display text everywhere it is set: the feed
+-- object (when the Titan piece has registered one) and the anchor
+-- bar. Safe to call before either exists and before the DB exists.
 function IGOLD.UpdateText()
     if IGOLD.dataObject then
         IGOLD.dataObject.text = IGOLD.BarText()
     end
+    IGOLD.RefreshAnchor()
 end
 
-function IGOLD.BuildTooltip(tooltip)
+-- The shared tooltip. Header is the mirror-rule form: short name +
+-- version read from the .toc. showControls adds the two shift lines
+-- at the bottom — those belong to the standalone bar ONLY; the Titan
+-- tooltip never carries them (they do not apply to Titan's button).
+function IGOLD.BuildTooltip(tooltip, showControls)
     if not tooltip or not tooltip.AddLine then return end
     local record = IGOLD.GetRecord(false)
-    tooltip:AddLine(IGOLD.NAME .. " " .. DisplayVersion())
+    tooltip:AddLine("IGOLD " .. DisplayVersion())
     tooltip:AddDoubleLine("Today", IGOLD.ColourNet(IGOLD.TodayNet(record)), 1, 1, 1, 1, 1, 1)
     local dayStart = 0
     if record and record.dayStart then
@@ -489,85 +542,259 @@ function IGOLD.BuildTooltip(tooltip)
     for _, rec in ipairs(rows) do total = total + (rec.lastBalance or 0) end
     tooltip:AddDoubleLine("Total — all characters (last known)", IGOLD.FormatMoney(total), 1, 1, 1, 1, 1, 1)
     tooltip:AddLine("Today counts from first sight each day.", 0.7, 0.7, 0.7)
+    if showControls then
+        tooltip:AddLine("Shift left click to drag", 0.7, 0.7, 0.7)
+        tooltip:AddLine("Shift right click to hide/unhide", 0.7, 0.7, 0.7)
+    end
 end
 
--- Right-click: Titan Panel leaves LDB plugins to control their own
--- menus (TitanMenu.lua's own header says so, and TitanLDB.lua builds
--- the registry for an LDB object with NO menu function — so the old
--- TitanPanelRightClickMenu_Toggle path, which resolves to a
--- per-plugin global Prepare function, has nothing to resolve to for
--- an LDB object and the toggle is dead, as proven live on v0.2.0).
--- Titan's current scheme is Titan_Menu: AddContextMenu(frame, gen)
--- builds the root menu and appends the standard control vars itself
--- (the label/icon toggles, right-side, Hide — TitanMenu.lua), so the
--- generator adds NOTHING of IGOLD's own; this feed has no menu items
--- of its own. Fallback: the legacy toggle, guarded, for older Titan
--- builds. Guarded throughout: a silent no-op on any other LDB
--- display, when Titan is absent, and for every other button.
---
--- Before the menu opens, the hover tooltip is hidden (live fix,
--- v0.2.3): on v0.2.2 the menu opened BEHIND the still-visible hover
--- tooltip and was finicky to bring to the front. Titan 9.3.7 shows
--- LDB hovers in its own TitanPanelTooltip frame, not GameTooltip,
--- and Titan's own plugin click handler hides that frame on click
--- (TitanTemplate.lua ends Titan_G.plugins.OnClick with
--- TitanPanelTooltip:Hide()) — the first hide below mirrors Titan's
--- native behaviour. The second hide covers non-Titan LDB displays,
--- which show our OnTooltipShow in the plain GameTooltip. Both hides
--- are guarded: silent no-ops wherever the frame doesn't exist.
-local function EmptyMenuGenerator() end
+-- ---------------------------------------------------------------------------
+-- The standalone bar (the anchor) — v0.3.0. A small frame showing the
+-- current character's gold, sized to exactly fit its text. Locked by
+-- default: plain clicks never move it; SHIFT-left-click drags it.
+-- SHIFT-right-click hides or unhides it. Plain left-click opens the
+-- What's New / About panel. Position, hidden state and the moved
+-- flag live in the DB's account-wide `ui` table. NO auto-hide, ever:
+-- the bar appears on first install in the centre of the screen with
+-- the move hint written on it, and only the player hides it.
+-- ---------------------------------------------------------------------------
+local ANCHOR_HEIGHT = 22
+local ANCHOR_PAD = 18 -- total horizontal padding around the text
 
-function IGOLD.OnFeedClick(frame, button)
-    if button ~= "RightButton" then return end
-    local titanTooltip = TitanPanelTooltip
-    if titanTooltip and type(titanTooltip.Hide) == "function" then
-        titanTooltip:Hide()
+function IGOLD.RefreshAnchor()
+    local bar = IGOLD.anchor
+    if not bar then return end
+    local text = IGOLD.AnchorText()
+    bar.text:SetText(text)
+    local width = (bar.text.GetStringWidth and bar.text:GetStringWidth()) or 0
+    bar:SetSize(width + ANCHOR_PAD, ANCHOR_HEIGHT)
+    local ui = IGOLD.UI()
+    if ui and ui.hidden then
+        bar:Hide()
+    else
+        bar:Show()
     end
-    local gameTooltip = GameTooltip
-    if gameTooltip and type(gameTooltip.Hide) == "function" then
-        gameTooltip:Hide()
-    end
-    local titanMenu = Titan_Menu
-    if type(titanMenu) == "table" and type(titanMenu.AddContextMenu) == "function" then
-        titanMenu.AddContextMenu(frame, EmptyMenuGenerator)
-        return
-    end
-    local toggle = TitanPanelRightClickMenu_Toggle
-    if type(toggle) == "function" then toggle(frame) end
 end
 
-local function RegisterFeed()
-    if not LibStub then -- LibStub is a callable table, not a function
-        IGOLD.LogAnomaly("ldb", "LibStub unavailable; feed not registered")
-        return
-    end
-    local ok, LDB = pcall(LibStub, "LibDataBroker-1.1", true)
-    if not ok or not LDB or not LDB.NewDataObject then
-        IGOLD.LogAnomaly("ldb", "LibDataBroker-1.1 unavailable; feed not registered")
-        return
-    end
-    local existing = LDB:GetDataObjectByName(IGOLD.NAME)
-    if existing then
-        IGOLD.dataObject = existing
-        return
-    end
-    -- The object is BORN with the real bar text (S5): the record and
-    -- balance are initialised before this runs at login, so there is
-    -- no placeholder for Titan's create-then-subscribe ordering to
-    -- strand on the bar after a /reload.
-    IGOLD.dataObject = LDB:NewDataObject(IGOLD.NAME, {
-        type = "data source",
-        -- TitanLDB looks up this plugin's .toc metadata (X-Category,
-        -- Version, Notes) under obj.tocname or the object name; the
-        -- object name is the full display name, not the folder name,
-        -- so without tocname every lookup misses (TitanLDB.lua).
-        tocname = "IdealGoldOverviewLiveDisplay",
-        text = IGOLD.BarText(),
-        label = "IGOLD",
-        icon = "Interface\\Icons\\INV_Misc_Coin_02",
-        OnTooltipShow = function(tooltip) IGOLD.BuildTooltip(tooltip) end,
-        OnClick = function(frame, button) IGOLD.OnFeedClick(frame, button) end,
+function IGOLD.ToggleAnchor()
+    local ui = IGOLD.UI()
+    if not ui then return end
+    ui.hidden = not ui.hidden
+    IGOLD.RefreshAnchor()
+end
+
+function IGOLD.CreateAnchor()
+    if IGOLD.anchor then return IGOLD.anchor end
+    local bar = CreateFrame("Button", "IdealGoldOverviewLiveDisplayBar", UIParent)
+    bar:SetSize(90, ANCHOR_HEIGHT)
+    bar:SetMovable(true)
+    bar:SetClampedToScreen(true)
+    bar:EnableMouse(true)
+    bar:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    bar:SetBackdrop({
+        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        tile = true, tileSize = 16, edgeSize = 10,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 },
     })
+    if bar.SetBackdropColor then bar:SetBackdropColor(0, 0, 0, 0.85) end
+    local fs = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    fs:SetPoint("CENTER", bar, "CENTER", 0, 0)
+    bar.text = fs
+
+    bar:SetScript("OnMouseDown", function(self, button)
+        if button == "LeftButton" and ShiftDown() then
+            self:StartMoving()
+            IGOLD._anchorMoving = true
+        elseif button == "RightButton" and ShiftDown() then
+            IGOLD.ToggleAnchor()
+        end
+    end)
+    bar:SetScript("OnMouseUp", function(self)
+        if not IGOLD._anchorMoving then return end
+        IGOLD._anchorMoving = false
+        self:StopMovingOrSizing()
+        local ui = IGOLD.UI()
+        if ui then
+            local point, _, relPoint, x, y = self:GetPoint()
+            if point then
+                ui.point = { point = point, relPoint = relPoint, x = x, y = y }
+            end
+            ui.moved = true
+        end
+        -- The click that ends a drag must not also open the panel.
+        IGOLD._anchorDragged = true
+        IGOLD.RefreshAnchor()
+    end)
+    bar:SetScript("OnClick", function(_, button)
+        if button ~= "LeftButton" then return end
+        if IGOLD._anchorDragged then
+            IGOLD._anchorDragged = nil
+            return
+        end
+        if ShiftDown() then return end
+        IGOLD.ShowPanel()
+    end)
+    bar:SetScript("OnEnter", function(self)
+        local tooltip = GameTooltip
+        if not tooltip or not tooltip.SetOwner then return end
+        tooltip:SetOwner(self, "ANCHOR_TOP")
+        IGOLD.BuildTooltip(tooltip, true)
+        tooltip:Show()
+    end)
+    bar:SetScript("OnLeave", function()
+        local tooltip = GameTooltip
+        if tooltip and tooltip.Hide then tooltip:Hide() end
+    end)
+
+    local ui = IGOLD.UI()
+    if ui and type(ui.point) == "table" and ui.point.point then
+        bar:SetPoint(ui.point.point, UIParent,
+            ui.point.relPoint or ui.point.point,
+            ui.point.x or 0, ui.point.y or 0)
+    else
+        -- First install: centre of the screen, where it can't be missed.
+        bar:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
+    IGOLD.anchor = bar
+    IGOLD.RefreshAnchor()
+    return bar
+end
+
+-- ---------------------------------------------------------------------------
+-- What's New / About panel — the family SOP shape (IDLE / IRS): a
+-- What's New page (entries newest first, gold version prefixes, the
+-- same words as the changelog) and an About page (gold heading with
+-- the version read live, author, what it is, support, notes), swapped
+-- by two tab buttons. Built lazily on first click — never at login —
+-- and every open lands on What's New.
+-- ---------------------------------------------------------------------------
+IGOLD.WHATS_NEW = {
+    { "0.3.0", "IGOLD stands on its own: a small gold bar you can put anywhere on screen — no Titan Panel needed. Shift-left-click drags it; shift-right-click hides or brings it back. If you do run Titan Panel, the IGOLD button is still there, showing the same numbers from the same core. Left-click either bar opens this panel." },
+    { "0.2.5", "Housekeeping: daily history older than two years is now trimmed at login, so the saved data stays small no matter how long you play." },
+    { "0.2.4", "Quiet self-checks: the addon keeps a small, capped log of odd readings in its saved data — never normal days — so a problem can be spotted after the fact." },
+}
+
+function IGOLD.WhatsNewText()
+    local parts = {}
+    for _, e in ipairs(IGOLD.WHATS_NEW) do
+        parts[#parts + 1] = "|cffffd200" .. e[1] .. "|r  " .. e[2]
+    end
+    parts[#parts + 1] = "|cffffd200Controls:|r\n" ..
+        "Shift-left-click the gold bar to drag it. Shift-right-click it to hide or unhide it. " ..
+        "Left-click the bar — or the Titan Panel button — opens this panel, and /igold hides or unhides the bar too."
+    return table.concat(parts, "\n\n")
+end
+
+function IGOLD.AboutText()
+    return "|cffffd200" .. IGOLD.NAME .. " " .. DisplayVersion() .. "|r\n" ..
+        "Author: Thaxtin\n\n" ..
+        "Your gold, day by day: today's net, yesterday, this week and this month, every character's balance and the all-characters total. The numbers come from date-keyed daily buckets, so they survive /reload and relogs — daily, not session.\n\n" ..
+        "An Ideal addon by Thaxtin.\n\n" ..
+        "Questions or bugs: leave a comment on this addon's CurseForge page.\n\n" ..
+        "|cffffd200Notes:|r\n" ..
+        "The standalone bar and the Titan Panel button show the same numbers and the same tooltip, and left-clicking either one opens this panel. Shift-left-click drags the bar; shift-right-click hides or unhides it; /igold hides or unhides it too.\n\n" ..
+        "What changed in each build: see the What's New tab."
+end
+
+function IGOLD.CreatePanel()
+    if IGOLD.panel then return IGOLD.panel end
+    local panel = CreateFrame("Frame", "IdealGoldOverviewLiveDisplayPanel", UIParent)
+    panel:SetSize(470, 320)
+    panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    panel:SetBackdrop({
+        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        tile = true, tileSize = 16, edgeSize = 12,
+        insets = { left = 4, right = 4, top = 4, bottom = 4 },
+    })
+    if panel.SetBackdropColor then panel:SetBackdropColor(0.05, 0.05, 0.06, 0.95) end
+    panel:EnableMouse(true)
+    if type(UISpecialFrames) == "table" then
+        tinsert(UISpecialFrames, "IdealGoldOverviewLiveDisplayPanel")
+    end
+
+    local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOP", panel, "TOP", 0, -14)
+    title:SetText("|cffffd200" .. IGOLD.NAME .. " " .. DisplayVersion() .. "|r")
+
+    local function makePage()
+        local page = CreateFrame("Frame", nil, panel)
+        page:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -72)
+        page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -18, 40)
+        local text = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        text:SetPoint("TOPLEFT", page, "TOPLEFT", 2, -2)
+        text:SetWidth(430)
+        text:SetJustifyH("LEFT")
+        text:SetTextColor(0.92, 0.90, 0.84)
+        page.text = text
+        page:Hide()
+        return page
+    end
+
+    local whatsNew = makePage()
+    whatsNew.text:SetText(IGOLD.WhatsNewText())
+    panel.whatsNew = whatsNew
+
+    local about = makePage()
+    about.text:SetText(IGOLD.AboutText())
+    panel.about = about
+
+    local foot = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    foot:SetPoint("BOTTOM", panel, "BOTTOM", 0, 12)
+    foot:SetText("An Ideal addon by Thaxtin")
+    foot:SetTextColor(0.62, 0.53, 0.36)
+
+    local function TabButton(text, x)
+        local b = CreateFrame("Button", nil, panel)
+        b:SetSize(118, 22)
+        b:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -40)
+        local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        label:SetAllPoints(b)
+        label:SetText(text)
+        label:SetTextColor(0.75, 0.72, 0.62)
+        b:SetFontString(label)
+        b.label = label
+        return b
+    end
+    local whatsNewTab = TabButton("What's New", 18)
+    local aboutTab = TabButton("About", 140)
+    panel.whatsNewTab = whatsNewTab
+    panel.aboutTab = aboutTab
+
+    local function ShowView(which)
+        local news = (which == "news")
+        if news then whatsNew:Show() else whatsNew:Hide() end
+        if news then about:Hide() else about:Show() end
+        whatsNewTab.label:SetTextColor(news and 1 or 0.75, news and 0.87 or 0.72, news and 0.60 or 0.62)
+        aboutTab.label:SetTextColor(news and 0.75 or 1, news and 0.72 or 0.87, news and 0.62 or 0.60)
+        panel.view = which
+    end
+    panel.ShowView = ShowView
+    whatsNewTab:SetScript("OnClick", function() ShowView("news") end)
+    aboutTab:SetScript("OnClick", function() ShowView("about") end)
+
+    local close = CreateFrame("Button", nil, panel)
+    close:SetSize(64, 22)
+    close:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 10)
+    local closeLabel = close:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    closeLabel:SetAllPoints(close)
+    closeLabel:SetText("Close")
+    close:SetFontString(closeLabel)
+    close:SetScript("OnClick", function() panel:Hide() end)
+    panel.closeButton = close
+
+    ShowView("news")
+    panel:Hide()
+    IGOLD.panel = panel
+    return panel
+end
+
+-- Every open lands on What's New (the family default).
+function IGOLD.ShowPanel()
+    local panel = IGOLD.CreatePanel()
+    panel.ShowView("news")
+    panel:Show()
 end
 
 function IGOLD.OnLogin()
@@ -585,20 +812,30 @@ function IGOLD.OnLogin()
         record.lastBalance = balance
         IGOLD.EnsureDayStart(record, balance)
     end
-    RegisterFeed()
+    IGOLD.CreateAnchor()
+    -- The Titan piece registers the feed when Titan Panel is present;
+    -- with no Titan it registers nothing and the bar stands alone.
+    if IGOLD.RegisterTitanFeed then IGOLD.RegisterTitanFeed() end
     IGOLD.UpdateText()
 end
 
 -- ---------------------------------------------------------------------------
--- Slash command: help/about only. There is nothing to configure.
+-- Slash command: /igold hides or unhides the standalone bar (the
+-- backstop path for a bar that is hidden and can't be clicked);
+-- /igold help prints the about line. There is nothing to configure.
 -- ---------------------------------------------------------------------------
 SLASH_IGOLD1 = "/igold"
 if type(SlashCmdList) == "table" then
-    SlashCmdList["IGOLD"] = function()
-        local record = IGOLD.GetRecord(false)
-        IGOLD.Print(DisplayVersion() ..
-            " — today's net: " .. IGOLD.FormatMoney(IGOLD.TodayNet(record)) ..
-            ". Enable it on Titan Panel; there is nothing to set up.")
+    SlashCmdList["IGOLD"] = function(msg)
+        local arg = (type(msg) == "string" and msg:lower():match("^%s*(.-)%s*$")) or ""
+        if arg == "help" then
+            local record = IGOLD.GetRecord(false)
+            IGOLD.Print(DisplayVersion() ..
+                " — today's net: " .. IGOLD.FormatMoney(IGOLD.TodayNet(record)) ..
+                ". Nothing to set up: the gold bar is on screen, and on Titan Panel too if you run it.")
+        else
+            IGOLD.ToggleAnchor()
+        end
     end
 end
 
@@ -606,7 +843,9 @@ end
 -- Events: one frame, four events, nothing else. PLAYER_ENTERING_WORLD
 -- is the S5 re-assert: it re-sets the bar text through the same single
 -- UpdateText, after Titan has subscribed to the feed, so a /reload can
--- never leave the bar stranded on a stale reading.
+-- never leave the bar stranded on a stale reading. It is also where
+-- the Titan piece gets its entering-world hook (the plugin-list name
+-- fix) when that piece is loaded.
 -- ---------------------------------------------------------------------------
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
@@ -620,6 +859,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         IGOLD.OnLogin()
     elseif event == "PLAYER_ENTERING_WORLD" then
         IGOLD.UpdateText()
+        if IGOLD.TitanEnteringWorld then IGOLD.TitanEnteringWorld() end
     elseif event == "PLAYER_MONEY" then
         IGOLD.OnMoneyChanged()
     end
