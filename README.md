@@ -1,6 +1,6 @@
 # Ideal Gold Overview, Live Display
 
-**Status: v0.3.0 — current build (modular split: standalone anchor bar + Titan Panel piece). Pushed 2026-12-15; awaiting live test.**
+**Status: v0.3.1 — current build; the login-error fix. Pushed 2026-12-16; awaiting live test.**
 
 A featherweight gold tracker for World of Warcraft Forever. It shows your current character's gold — on its own small bar, on Titan Panel, or both — coloured by whether you're up or down on the day, with a tooltip that breaks down today, yesterday, the week, the month, and every character's balance.
 

@@ -1,5 +1,8 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 0.3.1 — 2026-12-16
+- Fixed the login error on clients without Titan — the bar and panel now create their backgrounds the way this client requires.
+
 ## 0.3.0 — 2026-12-15
 - IGOLD no longer needs Titan Panel. The core is now a small standalone bar showing your current character's gold, coloured by the day's net — auto-sized to the amount (a new character shows 0g 0s 0c).
 - First install, the bar sits in the middle of the screen with "Shift left click to move" on it; the note disappears after the first move. Shift-left-click drags, shift-right-click hides/unhides. No auto-hide, ever.

@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.3.0" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.3.1" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -585,7 +585,7 @@ end
 
 function IGOLD.CreateAnchor()
     if IGOLD.anchor then return IGOLD.anchor end
-    local bar = CreateFrame("Button", "IdealGoldOverviewLiveDisplayBar", UIParent)
+    local bar = CreateFrame("Button", "IdealGoldOverviewLiveDisplayBar", UIParent, "BackdropTemplate")
     bar:SetSize(90, ANCHOR_HEIGHT)
     bar:SetMovable(true)
     bar:SetClampedToScreen(true)
@@ -670,6 +670,7 @@ end
 -- and every open lands on What's New.
 -- ---------------------------------------------------------------------------
 IGOLD.WHATS_NEW = {
+    { "0.3.1", "Fixed the login error on clients without Titan Panel — the bar and panel now create their backgrounds the way this client requires." },
     { "0.3.0", "IGOLD stands on its own: a small gold bar you can put anywhere on screen — no Titan Panel needed. Shift-left-click drags it; shift-right-click hides or brings it back. If you do run Titan Panel, the IGOLD button is still there, showing the same numbers from the same core. Left-click either bar opens this panel." },
     { "0.2.5", "Housekeeping: daily history older than two years is now trimmed at login, so the saved data stays small no matter how long you play." },
     { "0.2.4", "Quiet self-checks: the addon keeps a small, capped log of odd readings in its saved data — never normal days — so a problem can be spotted after the fact." },
@@ -699,7 +700,7 @@ end
 
 function IGOLD.CreatePanel()
     if IGOLD.panel then return IGOLD.panel end
-    local panel = CreateFrame("Frame", "IdealGoldOverviewLiveDisplayPanel", UIParent)
+    local panel = CreateFrame("Frame", "IdealGoldOverviewLiveDisplayPanel", UIParent, "BackdropTemplate")
     panel:SetSize(470, 320)
     panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     panel:SetBackdrop({
