@@ -1,5 +1,8 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 0.3.2 — 2026-12-18
+- Titan Panel: IGOLD now files under a new "Ideal" category in Titan's plugin menu — the first of the Ideal addons to do so (the family pilot).
+
 ## 0.3.1 — 2026-12-16
 - Fixed the login error on clients without Titan — the bar and panel now create their backgrounds the way this client requires.
 

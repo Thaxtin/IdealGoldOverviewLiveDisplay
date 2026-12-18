@@ -98,6 +98,37 @@ function IGOLD.TitanOnClick(frame, button)
     if type(toggle) == "function" then toggle(frame) end
 end
 
+-- The "Ideal" category (v0.3.2, the family pilot): Titan's plugin
+-- menu files a plugin under a heading only when its category matches
+-- an entry in TITAN_PANEL_BUTTONS_PLUGIN_CATEGORY, with the heading
+-- text read from the same index of TITAN_PANEL_MENU_CATEGORIES
+-- (Titan.lua's menu build pairs the two lists by index). Titan's own
+-- TitanGlobal.lua documents adding a category by table.insert into
+-- both lists. The registry category itself resolves in TitanLDB as
+-- (the .toc X-Category, mapped) OR the LDB object's category field
+-- OR "General" — so the .toc carries no X-Category any more and the
+-- object below is born with category = "Ideal"; these inserts give
+-- that category a heading to file under. Guarded throughout: either
+-- table missing or not a table means a silent skip, and the
+-- not-already-present check IS the one-time rule — another Ideal
+-- addon may have inserted it first, and a /reload must never
+-- duplicate it. No saved state.
+local function EnsureIdealCategory()
+    local cats = TITAN_PANEL_BUTTONS_PLUGIN_CATEGORY
+    local menu = TITAN_PANEL_MENU_CATEGORIES
+    if type(cats) ~= "table" or type(menu) ~= "table" then return end
+    local present = false
+    for _, c in ipairs(cats) do
+        if c == "Ideal" then present = true break end
+    end
+    if not present then table.insert(cats, "Ideal") end
+    present = false
+    for _, c in ipairs(menu) do
+        if c == "Ideal" then present = true break end
+    end
+    if not present then table.insert(menu, "Ideal") end
+end
+
 -- Register the LDB feed — only when Titan Panel is present. With no
 -- Titan, nothing is registered and the standalone bar stands alone.
 function IGOLD.RegisterTitanFeed()
@@ -111,6 +142,9 @@ function IGOLD.RegisterTitanFeed()
         IGOLD.LogAnomaly("ldb", "LibDataBroker-1.1 unavailable; feed not registered")
         return
     end
+    -- The category inserts land BEFORE the object is registered, so
+    -- the heading exists by the time Titan files the plugin under it.
+    EnsureIdealCategory()
     local existing = LDB:GetDataObjectByName(IGOLD.NAME)
     if existing then
         -- Adopt the object (a /reload keeps LDB's registry): rebind
@@ -134,6 +168,11 @@ function IGOLD.RegisterTitanFeed()
         -- object name is the full display name, not the folder name,
         -- so without tocname every lookup misses (TitanLDB.lua).
         tocname = "IdealGoldOverviewLiveDisplay",
+        -- TitanLDB resolves the registry category as (the .toc
+        -- X-Category, mapped) OR this field OR "General". The .toc
+        -- carries no X-Category, so this field is what files the
+        -- plugin under the "Ideal" heading EnsureIdealCategory adds.
+        category = "Ideal",
         text = IGOLD.BarText(),
         label = "IGOLD",
         icon = "Interface\\Icons\\INV_Misc_Coin_02",

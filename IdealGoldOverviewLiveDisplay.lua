@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.3.1" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.3.2" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -670,6 +670,7 @@ end
 -- and every open lands on What's New.
 -- ---------------------------------------------------------------------------
 IGOLD.WHATS_NEW = {
+    { "0.3.2", "If you run Titan Panel, IGOLD now sits under a new \"Ideal\" heading in Titan's plugin menu, alongside the other Ideal addons." },
     { "0.3.1", "Fixed the login error on clients without Titan Panel — the bar and panel now create their backgrounds the way this client requires." },
     { "0.3.0", "IGOLD stands on its own: a small gold bar you can put anywhere on screen — no Titan Panel needed. Shift-left-click drags it; shift-right-click hides or brings it back. If you do run Titan Panel, the IGOLD button is still there, showing the same numbers from the same core. Left-click either bar opens this panel." },
     { "0.2.5", "Housekeeping: daily history older than two years is now trimmed at login, so the saved data stays small no matter how long you play." },

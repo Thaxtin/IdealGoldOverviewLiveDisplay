@@ -2,9 +2,8 @@
 ## Title: Ideal Gold Overview, Live Display
 ## Notes: Ideal Gold Overview, Live Display shows your gold — today's net, every character's balance — on its own small bar, and on Titan Panel too if you run it, in WoW Forever. Shift-left-click drags the bar; shift-right-click hides or unhides it; /igold does the same. No setup: install, done.
 ## Author: Thaxtin
-## Version: 0.3.1
+## Version: 0.3.2
 ## OptionalDeps: Titan
-## X-Category: Information
 ## IconTexture: Interface\AddOns\IdealGoldOverviewLiveDisplay\IdealSeal
 ## SavedVariables: IdealGoldOverviewLiveDisplayDB
 ## X-Curse-Project-ID:
