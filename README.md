@@ -1,6 +1,6 @@
 # Ideal Gold Overview, Live Display
 
-**Status: v1.0.0 — first public release. The gold-coin minimap button gains a right-click menu (hide or unhide the bar, hide the button), the Titan tooltip states its clicks (left opens the panel, right opens Options, shift-right toggles the bar), the panel’s What’s New page starts at the Published line, and the About family section names the published family — IRS, IDLE, IMOB and IOPEN.**
+**Status: v1.0.1 — the publish build, cleared and awaiting the publisher's store setup and final checks. The panel carries the full family basics (Family Panel SOP): house-kit tabs with the gold-underline + label-contrast selection pair, the house X as the only close, the "Your gold, day by day" subtitle, the three text tiers, the About as spaced blocks with gold family names and a published-only family section inside a scroll frame with a visible scrollbar, the one-line footer inside the panel, a title that steps down only until its full name and version clear the X, and a gold-coin minimap button (left click opens the panel, left-hold drags it, right click hides or unhides the bar, its hide option a tick in the panel).**
 
 A featherweight gold tracker for World of Warcraft Forever. It shows your current character's gold — on its own small bar, on Titan Panel, or both — coloured by whether you're up or down on the day, with a tooltip that breaks down today, yesterday, the week, the month, and every character's balance.
 
@@ -12,15 +12,18 @@ A featherweight gold tracker for World of Warcraft Forever. It shows your curren
 - Left-click the bar (or the Titan button) for the What's New / About panel.
 - The tooltip on the bar carries the same two reminders.
 
-## The minimap button
-
-A gold coin on the minimap ring. **Left-click** hides or unhides the bar. **Right-click** opens a small menu — hide or unhide the bar, or hide the button itself; **right-click and hold** drags the coin around the ring instead. Hidden the button and want it back? Type **/igold button**.
-
 ## Titan Panel
 
-If you run Titan Panel, IGOLD also appears there as a plugin — same numbers, same rows. Its tooltip states its own clicks: left opens the panel, right opens Titan’s options menu, shift-right toggles the bar. Shift-right-click on the Titan button hides or unhides the standalone bar.
+If you run Titan Panel, IGOLD also appears there as a plugin — same numbers, same tooltip (without the bar's movement reminders, which don't apply there). Right-click keeps Titan's own menu. Shift-right-click on the Titan button hides or unhides the standalone bar.
 
 Hid the bar and can't remember how to get it back? Shift-right-click the Titan button — or type /igold.
+
+## The minimap button
+
+A gold coin button sits on the minimap ring. Left click opens the panel;
+left click and hold drags the coin around the ring; right click hides or
+unhides the gold bar. The button's own hide option is the "Minimap button"
+tick in the panel (or `/igold button`; the same command brings it back).
 
 ## Reporting a problem
 

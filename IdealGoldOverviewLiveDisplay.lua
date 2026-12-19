@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.0.0" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.0.1" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -611,20 +611,21 @@ function IGOLD.ToggleAnchorNoted()
 end
 
 -- ---------------------------------------------------------------------------
--- The minimap button (v0.3.12) — Thaxtin's direction, reversing the
--- 2026-12-15 no-button call: players expect a minimap button. Hand-
--- rolled on IDLE's construction (no LibDBIcon): created at login,
--- never at file scope (minimap skins and button collectors can
--- miss a file-scope button — IDLE's vetting note). The icon is the
--- game's own gold coin, Interface\\Icons\\INV_Misc_Coin_01 — the
--- texture Forever peers ship (GuildBankToons, BagBrother). Left
--- click hides or unhides the gold bar (the noted toggle, shared
--- with /igold); right click AND HOLD drags the button around the
--- ring, its angle saved account-wide in the ui table. /igold
--- button hides or unhides the button itself (his hide option);
--- it starts shown. The button is an unhide path that survives the
--- bar being hidden and Titan being absent — the independence
--- principle, on the minimap.
+-- The minimap button (v0.3.12; simplified v1.0.1 on Thaxtin's
+-- live ruling): a gold coin on the minimap ring — the game's own
+-- coin texture Forever peers ship (GuildBankToons, BagBrother).
+-- Three plain gestures, the same map as the Titan button's:
+-- left click opens the panel, left click AND HOLD drags the
+-- button around the ring (its angle saved account-wide in the
+-- ui table), right click hides or unhides the gold bar (the
+-- noted toggle, shared with /igold). The button's own hide
+-- option is the tick in the panel (plus /igold button); it
+-- starts shown. v1.0.0's right-click menu is GONE — live, it
+-- hid the coin behind a menu entry whose only signpost sat on
+-- the vanished button's own tooltip; Thaxtin called it over-
+-- complicated and it was. The button is an unhide path that
+-- survives the bar being hidden and Titan being absent — the
+-- independence principle, on the minimap.
 -- ---------------------------------------------------------------------------
 function IGOLD.CreateMinimapButton()
     if IGOLD.minimapButton then return end
@@ -634,7 +635,7 @@ function IGOLD.CreateMinimapButton()
     btn:SetFrameStrata("MEDIUM")
     btn:SetFrameLevel(8)
     btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    btn:RegisterForDrag("RightButton")
+    btn:RegisterForDrag("LeftButton")
 
     local icon = btn:CreateTexture(nil, "BACKGROUND")
     icon:SetSize(20, 20)
@@ -662,10 +663,7 @@ function IGOLD.CreateMinimapButton()
             math.cos(rad) * radius, math.sin(rad) * radius)
     end
 
-    btn:SetScript("OnDragStart", function(self)
-        self.dragging = true
-        IGOLD.HideMinimapMenu()
-    end)
+    btn:SetScript("OnDragStart", function(self) self.dragging = true end)
     btn:SetScript("OnDragStop", function(self) self.dragging = false end)
     btn:SetScript("OnUpdate", function(self)
         if not self.dragging then return end
@@ -681,17 +679,17 @@ function IGOLD.CreateMinimapButton()
     end)
     btn:SetScript("OnClick", function(_, button)
         if button == "LeftButton" then
-            IGOLD.ToggleAnchorNoted()
+            IGOLD.ShowPanel()
         elseif button == "RightButton" then
-            IGOLD.ToggleMinimapMenu()
+            IGOLD.ToggleAnchorNoted()
         end
     end)
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         IGOLD.BuildTooltip(GameTooltip, false)
-        GameTooltip:AddLine("Left click to hide or unhide the gold bar", 0.7, 0.7, 0.7)
-        GameTooltip:AddLine("Right click for the menu — drag to move this button", 0.7, 0.7, 0.7)
-        GameTooltip:AddLine("/igold button hides this button", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("Left click: open the Ideal Gold Overview, Live Display panel", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("Right click to hide or unhide the gold bar", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("Left click and hold to drag", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -704,7 +702,6 @@ end
 
 -- /igold button (v0.3.12): the minimap button's own hide option.
 function IGOLD.ToggleMinimapButton()
-    IGOLD.HideMinimapMenu()
     local ui = IGOLD.UI()
     if not ui then return end
     ui.minimapHidden = not ui.minimapHidden
@@ -713,7 +710,7 @@ function IGOLD.ToggleMinimapButton()
         else IGOLD.minimapButton:Show() end
     end
     if ui.minimapHidden then
-        IGOLD.Print("the minimap button is hidden — /igold button brings it back.")
+        IGOLD.Print("the minimap button is hidden — the panel's tick or /igold button brings it back.")
     else
         IGOLD.Print("the minimap button is shown.")
     end
@@ -923,79 +920,6 @@ local function HouseBackdrop(frame, bgR, bgG, bgB, edge)
     frame:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
 end
 
--- The coin's right-click menu (v1.0.0, the no-one-click rule): the
--- same two jobs the rule names for IGOLD — hide/unhide the bar
--- (labelled by its current state) and hide this button — on a
--- small house-kit frame, per HQ's ruling (the house kit, not the
--- dropdown API). A plain right click opens it; the right-hold
--- drag is untouched (the client splits click from drag itself).
-function IGOLD.HideMinimapMenu()
-    if IGOLD.minimapMenu then IGOLD.minimapMenu:Hide() end
-    if IGOLD.minimapMenuCatch then IGOLD.minimapMenuCatch:Hide() end
-end
-
-local function BuildMinimapMenu()
-    if IGOLD.minimapMenu then return IGOLD.minimapMenu end
-    local catch = CreateFrame("Button", nil, UIParent)
-    catch:SetAllPoints(UIParent)
-    catch:SetFrameStrata("HIGH")
-    catch:SetScript("OnClick", function() IGOLD.HideMinimapMenu() end)
-    catch:Hide()
-    IGOLD.minimapMenuCatch = catch
-
-    local menu = CreateFrame("Frame", "IdealGoldOverviewLiveDisplayMinimapMenu",
-        UIParent, "BackdropTemplate")
-    HouseBackdrop(menu, 0.10, 0.10, 0.11, HOUSE_EDGE)
-    menu:SetSize(184, 64)
-    menu:SetFrameStrata("DIALOG")
-    menu:SetClampedToScreen(true)
-    if UISpecialFrames then
-        table.insert(UISpecialFrames, "IdealGoldOverviewLiveDisplayMinimapMenu")
-    end
-    local function Entry(y, onClick)
-        local b = CreateFrame("Button", nil, menu, "BackdropTemplate")
-        HouseBackdrop(b, 0.23, 0.06, 0.05, HOUSE_EDGE)
-        b:SetSize(172, 24)
-        b:SetPoint("TOPLEFT", menu, "TOPLEFT", 6, y)
-        local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        label:SetPoint("LEFT", b, "LEFT", 8, 0)
-        label:SetTextColor(0.92, 0.90, 0.84)
-        b.label = label
-        local hl = b:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetTexture("Interface\\Buttons\\WHITE8X8")
-        hl:SetVertexColor(1, 0.85, 0.4, 0.16)
-        hl:SetAllPoints(b)
-        b:SetHighlightTexture(hl)
-        b:SetScript("OnClick", onClick)
-        return b
-    end
-    menu.barEntry = Entry(-6, function()
-        IGOLD.ToggleAnchorNoted()
-        IGOLD.HideMinimapMenu()
-    end)
-    menu.buttonEntry = Entry(-34, function()
-        IGOLD.ToggleMinimapButton()
-        IGOLD.HideMinimapMenu()
-    end)
-    menu.buttonEntry.label:SetText("Hide this button")
-    menu:Hide()
-    IGOLD.minimapMenu = menu
-    return menu
-end
-
-function IGOLD.ToggleMinimapMenu()
-    local menu = BuildMinimapMenu()
-    if menu:IsShown() then
-        IGOLD.HideMinimapMenu()
-        return
-    end
-    local hidden = IGOLD.db and IGOLD.db.ui and IGOLD.db.ui.hidden
-    menu.barEntry.label:SetText(hidden and "Unhide the gold bar" or "Hide the gold bar")
-    menu:ClearAllPoints()
-    menu:SetPoint("TOP", IGOLD.minimapButton, "BOTTOM", 0, -2)
-    IGOLD.minimapMenuCatch:Show()
-    menu:Show()
-end
 local function HouseHighlight(frame)
     local hi = frame:CreateTexture()
     hi:SetAllPoints(frame)
@@ -1367,6 +1291,38 @@ function IGOLD.CreatePanel()
     end
     local whatsNewTab = TabButton("What's New", 16)
     local aboutTab = TabButton("About", 126)
+
+    -- The minimap button's hide option (Thaxtin's direction,
+    -- 2026-12-19): a tick in the panel, on the tab row's right —
+    -- ticked means the coin shows. It replaces the menu entry
+    -- that stranded him (a click hid the coin with its only
+    -- signpost on the coin's own tooltip). The panel always
+    -- opens, so the tick is always reachable; /igold button
+    -- remains as the second path.
+    local tick = CreateFrame("Button", nil, panel, "BackdropTemplate")
+    HouseBackdrop(tick, 0.23, 0.06, 0.05, HOUSE_EDGE)
+    tick:SetSize(22, 22)
+    tick:SetPoint("TOPLEFT", panel, "TOPLEFT", 322, -69)
+    local tickMark = tick:CreateTexture(nil, "OVERLAY")
+    tickMark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    tickMark:SetAllPoints(tick)
+    tick.mark = tickMark
+    local tickLabel = tick:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    tickLabel:SetPoint("LEFT", tick, "RIGHT", 5, 0)
+    tickLabel:SetText("Minimap button")
+    tickLabel:SetTextColor(0.92, 0.90, 0.84)
+    tick.label = tickLabel
+    local function RefreshTick()
+        local ui = IGOLD.UI()
+        tickMark:SetShown(not (ui and ui.minimapHidden))
+    end
+    tick:SetScript("OnClick", function()
+        IGOLD.ToggleMinimapButton()
+        RefreshTick()
+    end)
+    panel.minimapTick = tick
+    panel.refreshTick = RefreshTick
+    RefreshTick()
     panel.whatsNewTab = whatsNewTab
     panel.aboutTab = aboutTab
 
@@ -1380,6 +1336,15 @@ function IGOLD.CreatePanel()
         aboutTab.underline:SetShown(not news)
         if not news then ResetAboutScroll() end
         if news and whatsNew.resetScroll then whatsNew.resetScroll() end
+        -- The incoming page's scrollbar refreshes HERE, on the
+        -- switch: a hidden page's scroll range reads empty in the
+        -- client, so a bar sized while its page was hidden never
+        -- appears (Thaxtin's live catch on the About, 2026-12-19).
+        if news then
+            if whatsNew.updateBar then whatsNew.updateBar() end
+        else
+            if about.updateBar then about.updateBar() end
+        end
         panel.view = which
     end
     panel.ShowView = ShowView
@@ -1428,6 +1393,7 @@ function IGOLD.ShowPanel()
     if panel.about and panel.about.updateBar then
         panel.about.updateBar()
     end
+    if panel.refreshTick then panel.refreshTick() end
     panel:Show()
 end
 

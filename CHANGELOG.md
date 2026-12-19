@@ -1,10 +1,24 @@
 # Ideal Gold Overview, Live Display — Changelog
 
-## 1.0.0 — 2026-12-19 — First public release
+## 1.0.1 — 2026-12-19
 
-- IGOLD is public: a featherweight gold tracker for WoW Forever — your gold on its own small bar, on Titan Panel, or both, coloured by whether you are up or down on the day, with today, yesterday, this week, this month, every character’s balance and the all-characters total in the tooltip. No setup: install, done.
-- New: the gold-coin minimap button has a right-click menu — hide or unhide the bar, or hide the button itself (right-click and hold still drags it).
-- The Titan button’s tooltip now states its clicks: left opens the panel, right opens Options, shift-right hides or unhides the bar.
+Simplified on the publisher's live pass, the same day:
+
+- The minimap button's right-click menu is gone. The coin now works the
+  way the Titan button does: left click opens the panel, left click and
+  hold drags the coin, right click hides or unhides the gold bar.
+- The button's hide option is now a "Minimap button" tick in the panel
+  (ticked = shown); `/igold button` still works too. A click can no
+  longer hide the coin itself.
+- The About page's scrollbar now appears when the About tab is opened
+  (it was sized while the page was hidden and never showed).
+
+## 1.0.0 — 2026-12-19
+
+First public release. The gold bar and its tooltip (today, starting gold,
+yesterday, the rolling week and month, the session, every character),
+the Titan Panel button, the panel (What's New and About), and the
+minimap coin — with the family's panel standards throughout.
 
 ## 0.3.12 — 2026-12-19
 - New: a minimap button — a gold coin on the minimap's ring. Left-click it to hide or unhide the gold bar; right-click and hold to drag it around the ring (where you leave it is where it stays). Its tooltip shows the same gold breakdown as the bar, plus its own controls. To hide the button itself: /igold button (the same command brings it back). Thaxtin's direction — it reverses the addon's original no-minimap-button call; players expect a minimap button.
