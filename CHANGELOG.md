@@ -1,5 +1,11 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 1.0.5 — 2026-12-19
+
+- The panel grows to the family size floor: 560 wide, and at least
+  450 tall (it opened at 470×320). Text re-measures to the wider
+  pages; the title's fit width and the panel tick move with it.
+
 ## 1.0.4 — 2026-12-19
 
 - The About (and What's New) scrollbar now appears on first open:

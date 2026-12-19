@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.0.4" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.0.5" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -858,7 +858,7 @@ end
 -- at 14. It measures the string the client actually renders —
 -- never an estimate.
 IGOLD.TITLE_FONT = "Interface\\AddOns\\IdealGoldOverviewLiveDisplay\\CinzelBold.ttf"
-IGOLD.TITLE_MAX_W = 402
+IGOLD.TITLE_MAX_W = 492
 function IGOLD.FitTitle(fs)
     local size = 20
     while size > 14 and (fs:GetStringWidth() or 0) > IGOLD.TITLE_MAX_W do
@@ -936,7 +936,7 @@ end
 function IGOLD.CreatePanel()
     if IGOLD.panel then return IGOLD.panel end
     local panel = CreateFrame("Frame", "IdealGoldOverviewLiveDisplayPanel", UIParent, "BackdropTemplate")
-    panel:SetSize(470, 320)
+    panel:SetSize(560, 450)
     panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     panel:SetBackdrop({
         bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
@@ -1045,7 +1045,7 @@ function IGOLD.CreatePanel()
         return page
     end
     local whatsNew = makePage()
-    local NEWS_W = 416
+    local NEWS_W = 506
     local newsScroll = CreateFrame("ScrollFrame", nil, whatsNew)
     newsScroll:SetPoint("TOPLEFT", whatsNew, "TOPLEFT", 2, -2)
     newsScroll:SetPoint("BOTTOMRIGHT", whatsNew, "BOTTOMRIGHT", -16, 2)
@@ -1155,7 +1155,7 @@ function IGOLD.CreatePanel()
     -- §9): the first thing a player sees is the addon's own name,
     -- never the family list partway down.
     local about = makePage()
-    local ABOUT_W = 416
+    local ABOUT_W = 506
     local scroll = CreateFrame("ScrollFrame", nil, about)
     scroll:SetPoint("TOPLEFT", about, "TOPLEFT", 2, -2)
     scroll:SetPoint("BOTTOMRIGHT", about, "BOTTOMRIGHT", -16, 2)
@@ -1283,9 +1283,9 @@ function IGOLD.CreatePanel()
     local newsHeight = (whatsNew.text.GetStringHeight and whatsNew.text:GetStringHeight()) or 0
     local panelHeight = PANEL_TOP_OFFSET + newsHeight
         + PANEL_BOTTOM_OFFSET + 8
-    if panelHeight < 320 then panelHeight = 320 end
+    if panelHeight < 450 then panelHeight = 450 end
     if panelHeight > 560 then panelHeight = 560 end
-    panel:SetSize(470, panelHeight)
+    panel:SetSize(560, panelHeight)
 
     -- The footer (SOP §12): the credit plus one "Also:" per other
     -- PUBLISHED addon — name and slash command only, no
@@ -1336,7 +1336,7 @@ function IGOLD.CreatePanel()
     local tick = CreateFrame("Button", nil, panel, "BackdropTemplate")
     HouseBackdrop(tick, 0.23, 0.06, 0.05, HOUSE_EDGE)
     tick:SetSize(22, 22)
-    tick:SetPoint("TOPLEFT", panel, "TOPLEFT", 322, -69)
+    tick:SetPoint("TOPLEFT", panel, "TOPLEFT", 422, -69)
     local tickMark = tick:CreateTexture(nil, "OVERLAY")
     tickMark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
     tickMark:SetAllPoints(tick)
