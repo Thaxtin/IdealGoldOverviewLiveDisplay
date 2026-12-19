@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.3.9" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.3.10" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -717,23 +717,25 @@ end
 -- ---------------------------------------------------------------------------
 -- What's New / About panel — the family SOP shape (IDLE / IRS): a
 -- What's New page (entries newest first, gold version prefixes, the
--- same words as the changelog) and an About page (gold heading with
--- the version read live, author, what it is, support, notes), swapped
--- by two tab buttons. Built lazily on first click — never at login —
--- and every open lands on What's New.
+-- same words as the changelog) and an About page built from the
+-- family master as separate spaced blocks inside a scroll frame
+-- with a visible scrollbar, swapped by two house-kit tab buttons.
+-- Built lazily on first click — never at login — and every open
+-- lands on What's New.
 -- ---------------------------------------------------------------------------
 IGOLD.WHATS_NEW = {
+    { "0.3.10", "Panel takes the family standard — tabs, X, tagline, footer." },
     { "0.3.9", "Panel fixed: it moves, its buttons are drawn, About completed." },
     { "0.3.8", "Panel watermark now uses the coloured family seal." },
     { "0.3.7", "Simpler controls: /igold hides or unhides the bar." },
     { "0.3.6", "Wording fix: every surface now says /igold unhides the bar." },
     { "0.3.5", "Tooltip fix: it now says /igold unhides the bar." },
-    { "0.3.4", "The panel wears the family dress — plate, ghosted mark, Cinzel title — and grows to fit its text. /igold reset re-centres the bar; a bad saved position is set aside. New art and font need a full restart." },
-    { "0.3.3", "Fixed: IGOLD now appears under the new \"Ideal\" heading in Titan Panel's plugin menu — 0.3.2 wrote it to a list Titan doesn't read." },
-    { "0.3.2", "If you run Titan Panel, IGOLD now sits under a new \"Ideal\" heading in Titan's plugin menu, alongside the other Ideal addons." },
-    { "0.3.1", "Fixed the login error on clients without Titan Panel — the bar and panel now create their backgrounds the way this client requires." },
-    { "0.3.0", "IGOLD stands on its own: a small gold bar you can put anywhere — no Titan Panel needed. Shift-left-click drags it. The Titan button shows the same numbers. Left-click either opens this panel." },
-    { "0.2.5", "Housekeeping: daily history older than two years is now trimmed at login, so the saved data stays small no matter how long you play." },
+    { "0.3.4", "The panel gains plate, ghosted mark, Cinzel title; sizes to text. /igold reset re-centres the bar; a bad saved position is set aside." },
+    { "0.3.3", "Fixed: IGOLD appears under the \"Ideal\" heading in Titan's plugin menu — 0.3.2 wrote it to a list Titan doesn't read." },
+    { "0.3.2", "Titan Panel: IGOLD sits under a new \"Ideal\" heading." },
+    { "0.3.1", "Fixed the login error on clients without Titan Panel — frames now build their backgrounds the way this client requires." },
+    { "0.3.0", "IGOLD stands on its own: a small gold bar you can put anywhere — no Titan needed. Shift-left-click drags it. The Titan button shows the same numbers. Left-click either opens this panel." },
+    { "0.2.5", "Housekeeping: daily history over two years old is trimmed at login, keeping saved data small." },
     { "0.2.4", "Quiet self-checks: a small, capped log of odd readings in saved data — never normal days — so a problem can be spotted later." },
 }
 
@@ -748,24 +750,39 @@ function IGOLD.WhatsNewText()
     return table.concat(parts, "\n\n")
 end
 
-function IGOLD.AboutText()
-    return "|cffffd200" .. IGOLD.NAME .. " " .. DisplayVersion() .. "|r\n" ..
-        "Author: Thaxtin\n\n" ..
-        "Your gold, day by day: today's net, yesterday, this week and this month, every character's balance and the all-characters total. The numbers come from date-keyed daily buckets, so they survive /reload and relogs — daily, not session.\n\n" ..
-        "MIT License — Copyright (c) 2026 Thaxtin\n\n" ..
-        "Questions or bugs: leave a comment on this addon's CurseForge page.\n\n" ..
-        "|cffffd200Other Ideal addons:|r\n" ..
-        "Ideal Reminder System (IRS) — Lightweight buff, weapon-enchant and item reminders for WoW Forever. Auto class presets, party Soulstone tracking, and click-to-add custom reminders — no IDs to type.\n\n" ..
-        "Ideal Dungeon Level Explorer (IDLE) — dungeon timing at a glance: the level you can pick up ALL of a dungeon's quests, and the level you can realistically complete them all. Opens from its minimap button (the Dungeon Finder eye).\n\n" ..
-        "Ideal Guild Recruitment, Organization & Workspace (IGROW) — One light window onto the guild: a joins/lefts log with departure reasons, one-screen roster management, recruiting and welcomes — guild management in a single Ideal addon.\n\n" ..
-        "Ideal Monster Observation Bank (IMOB) — Quietly learns the truth about WoW Forever mobs — what they cast, what they drop, and whether they run — from real fights, and banks it for your tooltips.\n\n" ..
-        "Ideal Talent Comparison Helper (ITCH) — Shows you, in plain English, exactly what a talent or Legacy build does — every effect, with real numbers — and compares two builds side by side so you can see what you would gain and what you would lose.\n\n" ..
-        "Ideal Minimal Adjustable Gameplay Enhancer (IMAGE) — A flat, minimal skin for WoW Forever's unit frames, nameplates and tooltips — Blizzard's own UI underneath, unchanged. IMAGE paints how the game shows things; it never replaces how the game works.\n\n" ..
-        "Ideal One-Click Purveyor, Evaluator & Net (IOPEN) — Shows whether the profession items in your bags are worth more disenchanted or sold — labelled prices on every bag tooltip, and one click to process them.\n\n" ..
-        "Ideal Gear Upgrade Informant (IGUI) — Judges whether a piece of gear is an upgrade for your current spec — it reads the item's stats from the game itself and scores it against what you are wearing, and when a clean judgement cannot be made, it says so instead of guessing.\n\n" ..
-        "|cffffd200Notes:|r\n" ..
-        "The standalone bar and the Titan Panel button show the same numbers and the same tooltip, and left-clicking either one opens this panel. Shift-left-click drags the bar; /igold hides or unhides it.\n\n" ..
-        "What changed in each build: see the What's New tab."
+-- The About page as BLOCKS (v0.3.10, SOP §9): the family master's
+-- content in its master's order, one entry per block — CreatePanel
+-- lays them out as separate wrapped FontStrings inside the scroll
+-- child, each offset by the previous block's measured height plus
+-- a real gap (IRS's spacing pattern), never packed line to line.
+-- The family section is PUBLISHED-ONLY (Thaxtin's 2026-12-19
+-- ruling, superseding the eight-entry form of v0.3.9): IRS and
+-- IDLE, canonical lines verbatim from the master, each entry's
+-- name in landmark gold and its description in body cream. No
+-- data-verified line — IGOLD's numbers are the player's own.
+function IGOLD.AboutBlocks()
+    return {
+        { key = "heading", font = "GameFontNormalLarge",
+          text = "|cffffd200" .. IGOLD.NAME .. " " .. DisplayVersion() .. "|r" },
+        { key = "author",
+          text = "Author: Thaxtin" },
+        { key = "description",
+          text = "Your gold, day by day: today's net, yesterday, this week and this month, every character's balance and the all-characters total. The numbers come from date-keyed daily buckets, so they survive /reload and relogs — daily, not session." },
+        { key = "license",
+          text = "MIT License — Copyright (c) 2026 Thaxtin" },
+        { key = "help",
+          text = "Questions or bugs: leave a comment on this addon's CurseForge page." },
+        { key = "familyHeading",
+          text = "|cffffd200Other Ideal addons:|r" },
+        { key = "irs",
+          text = "|cffffd200Ideal Reminder System (IRS)|r — Lightweight buff, weapon-enchant and item reminders for WoW Forever. Auto class presets, party Soulstone tracking, and click-to-add custom reminders — no IDs to type." },
+        { key = "idle",
+          text = "|cffffd200Ideal Dungeon Level Explorer (IDLE)|r — dungeon timing at a glance: the level you can pick up ALL of a dungeon's quests, and the level you can realistically complete them all. Opens from its minimap button (the Dungeon Finder eye)." },
+        { key = "notes",
+          text = "|cffffd200Notes:|r The standalone bar and the Titan Panel button show the same numbers and the same tooltip, and left-clicking either one opens this panel. Shift-left-click drags the bar; /igold hides or unhides it." },
+        { key = "pointer",
+          text = "What changed in each build: see the What's New tab." },
+    }
 end
 
 -- The house furniture kit (v0.3.9, IDLE's shipped shape): a
@@ -785,6 +802,12 @@ local function HouseHighlight(frame)
     hi:SetAllPoints(frame)
     hi:SetColorTexture(1, 0.85, 0.4, 0.16)
     frame:SetHighlightTexture(hi)
+end
+local function HousePushed(frame)
+    local pu = frame:CreateTexture()
+    pu:SetAllPoints(frame)
+    pu:SetColorTexture(0, 0, 0, 0.28)
+    frame:SetPushedTexture(pu)
 end
 
 function IGOLD.CreatePanel()
@@ -863,8 +886,23 @@ function IGOLD.CreatePanel()
         title:SetFontObject("GameFontNormalLarge")
     end
     title:SetPoint("TOP", panel, "TOP", 0, -17)
-    title:SetText(IGOLD.NAME .. " " .. DisplayVersion())
+    -- SOP §5: full name + " v" + the .toc version, in the family's
+    -- metallic gold (0.83, 0.69, 0.22) — the font object's own
+    -- yellow is never a text colour by accident.
+    title:SetText(IGOLD.NAME .. " v" .. DisplayVersion())
+    title:SetTextColor(0.83, 0.69, 0.22)
     panel.title = title
+
+    -- The subtitle (SOP §5): the slot is always filled — one short
+    -- line, the addon's one-sentence identity, under the title.
+    -- IGOLD's line is its own description's lead: "Your gold, day
+    -- by day" (no "WoW Forever" prefix — that is a given for
+    -- anyone running the addon).
+    local subtitle = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    subtitle:SetPoint("TOP", title, "BOTTOM", 0, -2)
+    subtitle:SetText("Your gold, day by day")
+    subtitle:SetTextColor(1, 0.87, 0.60)
+    panel.subtitle = subtitle
 
     local function makePage()
         local page = CreateFrame("Frame", nil, panel)
@@ -886,42 +924,113 @@ function IGOLD.CreatePanel()
     whatsNew.text:SetText(IGOLD.WhatsNewText())
     panel.whatsNew = whatsNew
 
-    -- The About page SCROLLS (settlement, HQ 2026-12-19 — Thaxtin's
-    -- ruling, filed in AGENTS.md "About fit"): the About completed
-    -- from the family master — eight other addons — measures ~672
-    -- at this width, past the page any allowed panel can offer, so
-    -- the canonical content stays whole and the page carries a
-    -- scroll frame in the same page area instead. IGUI's scrolling
-    -- pages (its 0.1.5) are the family precedent for the mechanics
-    -- — a scroll child sized to the text, mouse-wheel scrolling
-    -- clamped to the scroll range — on a plain ScrollFrame rather
-    -- than IGUI's panel template: the template's scrollbar needs
-    -- ~28px of width the fixed 430 measure cannot spare. Inside
-    -- the scroll the family section still flows — it is one text,
-    -- entries stacked, no fixed positions.
+    -- The About page (v0.3.10, SOP §§8–9): the master's content as
+    -- separate wrapped blocks inside a scroll child — each block
+    -- offset by the previous block's measured height plus a real
+    -- gap (IRS's spacing pattern), never packed line to line —
+    -- with a VISIBLE scrollbar in IRS's pattern (a thin Slider,
+    -- muted-gold thumb) that hides itself when the content fits
+    -- whole; the wheel wiring stays as well. The bar takes its own
+    -- column inside the page's width, so the scroll frame's right
+    -- inset grows by the bar's 10 plus a 4 gap and the text
+    -- measure narrows from 430 to 416. The scroll resets to its
+    -- top on every panel open and every About tab select (SOP
+    -- §9): the first thing a player sees is the addon's own name,
+    -- never the family list partway down.
     local about = makePage()
+    local ABOUT_W = 416
     local scroll = CreateFrame("ScrollFrame", nil, about)
     scroll:SetPoint("TOPLEFT", about, "TOPLEFT", 2, -2)
-    scroll:SetPoint("BOTTOMRIGHT", about, "BOTTOMRIGHT", -2, 2)
+    scroll:SetPoint("BOTTOMRIGHT", about, "BOTTOMRIGHT", -16, 2)
     scroll:EnableMouse(true)
     scroll:EnableMouseWheel(true)
-    scroll:SetScript("OnMouseWheel", function(self, delta)
-        local range = self:GetVerticalScrollRange() or 0
-        local new = (self:GetVerticalScroll() or 0) - (delta or 0) * 24
-        if new < 0 then new = 0 end
-        if new > range then new = range end
-        self:SetVerticalScroll(new)
-    end)
     local scrollChild = CreateFrame("Frame", nil, scroll)
-    scrollChild:SetSize(430, 1)
+    scrollChild:SetSize(ABOUT_W, 1)
     scroll:SetScrollChild(scrollChild)
-    local aboutText = styleText(scrollChild:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
-    aboutText:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 0, 0)
-    aboutText:SetText(IGOLD.AboutText())
-    scrollChild:SetHeight(math.max((aboutText:GetStringHeight() or 0) + 8, 1))
-    about.text = aboutText
+
+    local blocks = {}
+    local blockY = 6
+    for _, spec in ipairs(IGOLD.AboutBlocks()) do
+        local fs = scrollChild:CreateFontString(nil, "OVERLAY",
+            spec.font or "GameFontNormal")
+        fs:SetWidth(ABOUT_W)
+        fs:SetJustifyH("LEFT")
+        fs:SetTextColor(0.92, 0.90, 0.84)
+        fs:SetText(spec.text)
+        fs:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 0, -blockY)
+        local h = fs:GetStringHeight() or 0
+        blocks[#blocks + 1] =
+            { key = spec.key, fs = fs, top = blockY, height = h }
+        blockY = blockY + h + 10
+    end
+    scrollChild:SetHeight(math.max(blockY - 10 + 6, 1))
+    about.blocks = blocks
     about.scroll = scroll
     about.scrollChild = scrollChild
+
+    -- The visible scrollbar (IRS's MakeScrollList pattern): a
+    -- vertical Slider wearing a WHITE8X8 thumb in muted gold
+    -- (0.55, 0.48, 0.3), sized 10×36.
+    local bar = CreateFrame("Slider", nil, about)
+    bar:SetOrientation("VERTICAL")
+    bar:SetWidth(10)
+    bar:SetPoint("TOPRIGHT", about, "TOPRIGHT", -2, -2)
+    bar:SetPoint("BOTTOMRIGHT", about, "BOTTOMRIGHT", -2, 2)
+    bar:SetMinMaxValues(0, 0)
+    bar:SetValueStep(1)
+    bar:SetValue(0)
+    local thumb = bar:CreateTexture(nil, "OVERLAY")
+    thumb:SetTexture("Interface\\Buttons\\WHITE8X8")
+    thumb:SetVertexColor(0.55, 0.48, 0.3)
+    thumb:SetSize(10, 36)
+    bar:SetThumbTexture(thumb)
+    bar:EnableMouseWheel(true)
+    about.bar = bar
+
+    local barSyncing = false
+    local function syncBarToScroll()
+        barSyncing = true
+        bar:SetValue(scroll:GetVerticalScroll() or 0)
+        barSyncing = false
+    end
+    local function stepAbout(delta)
+        local range = scroll:GetVerticalScrollRange() or 0
+        local new = (scroll:GetVerticalScroll() or 0) - (delta or 0) * 24
+        if new < 0 then new = 0 end
+        if new > range then new = range end
+        scroll:SetVerticalScroll(new)
+        syncBarToScroll()
+    end
+    scroll:SetScript("OnMouseWheel", function(_, delta) stepAbout(delta) end)
+    bar:SetScript("OnMouseWheel", function(_, delta) stepAbout(delta) end)
+    bar:SetScript("OnValueChanged", function(_, value)
+        if barSyncing then return end
+        scroll:SetVerticalScroll(value)
+    end)
+    -- The bar's range and visibility follow the scroll range: it
+    -- hides itself when the content fits whole (SOP §8).
+    local function UpdateAboutBar()
+        local range = scroll:GetVerticalScrollRange() or 0
+        bar:SetMinMaxValues(0, range)
+        local v = scroll:GetVerticalScroll() or 0
+        if v > range then
+            scroll:SetVerticalScroll(range)
+            v = range
+        end
+        barSyncing = true
+        bar:SetValue(v)
+        barSyncing = false
+        bar:SetShown(range > 0)
+    end
+    about.updateBar = UpdateAboutBar
+    local function ResetAboutScroll()
+        scroll:SetVerticalScroll(0)
+        barSyncing = true
+        bar:SetValue(0)
+        barSyncing = false
+    end
+    about.resetScroll = ResetAboutScroll
+    UpdateAboutBar()
     panel.about = about
 
     -- Size the panel to its What's New text (v0.3.4, as settled
@@ -929,11 +1038,14 @@ function IGOLD.CreatePanel()
     -- page and drew over the footer — a FontString draws past its
     -- frame when the text is taller. What's New must fit whole, so
     -- it alone sets the height, between the plate at the top and
-    -- the footer/Close at the bottom. The pages are anchored
-    -- TOPLEFT + BOTTOMRIGHT and the footer and Close are
-    -- bottom-anchored, so they ride the new height on their own.
-    -- The About page no longer sizes the panel at all — it scrolls
-    -- (the settlement above), whole at any panel height.
+    -- the footer band at the bottom. The pages are anchored
+    -- TOPLEFT + BOTTOMRIGHT and the footer is bottom-anchored, so
+    -- they ride the new height on their own. The About page no
+    -- longer sizes the panel at all — it scrolls (above), whole
+    -- at any panel height. (v0.3.10: the bottom band keeps its 40
+    -- now that the labelled Close is gone — the SOP names no
+    -- page-bottom offset for this shape, and the band clears the
+    -- footer exactly as it did.)
     local PANEL_TOP_OFFSET, PANEL_BOTTOM_OFFSET = 96, 40
     local newsHeight = (whatsNew.text.GetStringHeight and whatsNew.text:GetStringHeight()) or 0
     local panelHeight = PANEL_TOP_OFFSET + newsHeight
@@ -942,27 +1054,44 @@ function IGOLD.CreatePanel()
     if panelHeight > 560 then panelHeight = 560 end
     panel:SetSize(470, panelHeight)
 
+    -- The footer (SOP §12): the credit plus one "Also:" per other
+    -- PUBLISHED addon — name and slash command only, no
+    -- descriptions — in the signature dim gold.
     local foot = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     foot:SetPoint("BOTTOM", panel, "BOTTOM", 0, 12)
-    foot:SetText("An Ideal addon by Thaxtin")
+    foot:SetText("An Ideal addon by Thaxtin  |  Also: Ideal Reminder System (/irs)  |  Also: Ideal Dungeon Level Explorer (/idle)")
     foot:SetTextColor(0.62, 0.53, 0.36)
+    panel.footer = foot
 
+    -- Tabs in the house kit (v0.3.10, SOP §§7–8): BackdropTemplate
+    -- + HouseBackdrop in the kit face (0.23, 0.06, 0.05),
+    -- GameFontNormal labels, highlight and pushed textures, 104×24
+    -- on a 110 pitch from TOPLEFT (16, -68). Selection is marked
+    -- by the PAIR: the gold underline (shown only on the active
+    -- tab) AND the label contrast — ShowView sets both.
     local function TabButton(text, x)
         local b = CreateFrame("Button", nil, panel, "BackdropTemplate")
-        b:SetSize(118, 22)
+        b:SetSize(104, 24)
         b:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -68)
-        HouseBackdrop(b, 0.10, 0.10, 0.11, HOUSE_EDGE)
+        HouseBackdrop(b, 0.23, 0.06, 0.05, HOUSE_EDGE)
         HouseHighlight(b)
-        local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        HousePushed(b)
+        local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         label:SetAllPoints(b)
         label:SetText(text)
-        label:SetTextColor(0.75, 0.72, 0.62)
+        label:SetTextColor(1, 0.87, 0.60)
         b:SetFontString(label)
         b.label = label
+        local u = b:CreateTexture(nil, "ARTWORK")
+        u:SetSize(100, 2)
+        u:SetPoint("BOTTOM", b, "BOTTOM", 0, 2)
+        u:SetColorTexture(1, 0.82, 0.35, 1)
+        u:Hide()
+        b.underline = u
         return b
     end
-    local whatsNewTab = TabButton("What's New", 18)
-    local aboutTab = TabButton("About", 140)
+    local whatsNewTab = TabButton("What's New", 16)
+    local aboutTab = TabButton("About", 126)
     panel.whatsNewTab = whatsNewTab
     panel.aboutTab = aboutTab
 
@@ -970,29 +1099,34 @@ function IGOLD.CreatePanel()
         local news = (which == "news")
         if news then whatsNew:Show() else whatsNew:Hide() end
         if news then about:Hide() else about:Show() end
-        whatsNewTab.label:SetTextColor(news and 1 or 0.75, news and 0.87 or 0.72, news and 0.60 or 0.62)
-        aboutTab.label:SetTextColor(news and 0.75 or 1, news and 0.72 or 0.87, news and 0.62 or 0.60)
+        whatsNewTab.label:SetTextColor(news and 1 or 0.70, news and 0.87 or 0.64, news and 0.60 or 0.55)
+        aboutTab.label:SetTextColor(news and 0.70 or 1, news and 0.64 or 0.87, news and 0.55 or 0.60)
+        whatsNewTab.underline:SetShown(news)
+        aboutTab.underline:SetShown(not news)
+        if not news then ResetAboutScroll() end
         panel.view = which
     end
     panel.ShowView = ShowView
     whatsNewTab:SetScript("OnClick", function() ShowView("news") end)
     aboutTab:SetScript("OnClick", function() ShowView("about") end)
 
-    local close = CreateFrame("Button", nil, panel, "BackdropTemplate")
-    close:SetSize(64, 22)
-    close:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 10)
-    HouseBackdrop(close, 0.23, 0.06, 0.05, HOUSE_EDGE)
-    HouseHighlight(close)
-    local closePu = close:CreateTexture()
-    closePu:SetAllPoints(close)
-    closePu:SetColorTexture(0, 0, 0, 0.28)
-    close:SetPushedTexture(closePu)
-    local closeLabel = close:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    closeLabel:SetAllPoints(close)
-    closeLabel:SetText("Close")
-    close:SetFontString(closeLabel)
-    close:SetScript("OnClick", function() panel:Hide() end)
-    panel.closeButton = close
+    -- The house X (v0.3.10, SOP §6): the panel's ONLY close — a
+    -- 24×24 house-kit button in the top-right corner. The labelled
+    -- bottom Close is gone entirely; Esc still closes the panel
+    -- via UISpecialFrames.
+    local closeX = CreateFrame("Button", nil, panel, "BackdropTemplate")
+    closeX:SetSize(24, 24)
+    closeX:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -6, -6)
+    HouseBackdrop(closeX, 0.23, 0.06, 0.05, HOUSE_EDGE)
+    HouseHighlight(closeX)
+    HousePushed(closeX)
+    local xLabel = closeX:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    xLabel:SetAllPoints(closeX)
+    xLabel:SetText("X")
+    xLabel:SetTextColor(1, 0.87, 0.60)
+    closeX:SetFontString(xLabel)
+    closeX:SetScript("OnClick", function() panel:Hide() end)
+    panel.closeX = closeX
 
     ShowView("news")
     panel:Hide()
@@ -1000,10 +1134,15 @@ function IGOLD.CreatePanel()
     return panel
 end
 
--- Every open lands on What's New (the family default).
+-- Every open lands on What's New (the family default), with the
+-- About scroll reset to its top (SOP §9) so the page always opens
+-- at its own name, whenever it is next visited.
 function IGOLD.ShowPanel()
     local panel = IGOLD.CreatePanel()
     panel.ShowView("news")
+    if panel.about and panel.about.resetScroll then
+        panel.about.resetScroll()
+    end
     panel:Show()
 end
 

@@ -1,5 +1,11 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 0.3.10 — 2026-12-19
+- The panel takes the full family standard — the same basics the other Ideal panels ship. The What's New / About tabs are house buttons in the family colours, with a gold line under the tab you are on and the other tab dimmed, and the labelled Close button at the bottom is gone: the X in the top-right corner closes the panel now (Esc still works too).
+- A tagline sits under the title: "Your gold, day by day."
+- The About page is laid out in spaced blocks instead of one packed page of text, and its family section now lists only the published Ideal addons — Ideal Reminder System and Ideal Dungeon Level Explorer. It has a visible scrollbar on its right edge, which hides itself when the whole page fits, and the About always opens at its own top.
+- The footer along the bottom now names the other published Ideal addons as well: "Also: Ideal Reminder System (/irs)" and "Also: Ideal Dungeon Level Explorer (/idle)".
+
 ## 0.3.9 — 2026-12-19
 - Panel rebuilt to the family spec (Thaxtin's live catches on 0.3.8): the panel now drags like its siblings', the What's New / About tabs and the Close button are drawn buttons with the house face and gold edge, and the About page is completed from the family master — the licence line, the other Ideal addons, and the pointer to the What's New tab.
 - About scrolls (Thaxtin's ruling): with all eight family entries the completed About outgrew the panel, so the About page now scrolls with the mouse wheel — the full family text stays whole, at the panel's usual size. (IGUI's scrolling pages are the family precedent.)

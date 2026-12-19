@@ -1,6 +1,6 @@
 # Ideal Gold Overview, Live Display
 
-**Status: v0.3.9 — the panel is rebuilt to family spec (movable, drawn buttons, watermark restored to the mark per HQ's settlement), and the About page — completed from the family master, all eight other Ideal addons listed — scrolls at the panel's usual size, per Thaxtin's ruling (the About page scrolls; the panel keeps its size and the canonical content stays whole).**
+**Status: v0.3.10 — the panel carries the full family basics (Family Panel SOP): house-kit tabs with the gold-underline + label-contrast selection pair, the house X as the only close, the "Your gold, day by day" subtitle, the three text tiers, the About rebuilt as spaced blocks with gold family names and a published-only family section (IRS and IDLE) inside a scroll frame with a visible scrollbar that hides when the page fits, and the family footer with its Also lines.**
 
 A featherweight gold tracker for World of Warcraft Forever. It shows your current character's gold — on its own small bar, on Titan Panel, or both — coloured by whether you're up or down on the day, with a tooltip that breaks down today, yesterday, the week, the month, and every character's balance.
 
