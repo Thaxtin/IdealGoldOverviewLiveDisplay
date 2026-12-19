@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.0.2" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.0.3" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -688,8 +688,8 @@ function IGOLD.CreateMinimapButton()
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         IGOLD.BuildTooltip(GameTooltip, false)
         GameTooltip:AddLine("Left click: open the Ideal Gold Overview, Live Display panel", 0.7, 0.7, 0.7)
-        GameTooltip:AddLine("Right click to hide or unhide the gold bar", 0.7, 0.7, 0.7)
         GameTooltip:AddLine("Left click and hold to drag", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("Right click to hide or unhide the gold bar", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function() GameTooltip:Hide() end)

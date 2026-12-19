@@ -1,5 +1,10 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 1.0.3 — 2026-12-19
+
+- The minimap button's tooltip lists its clicks in order: the two
+  left-click lines together, then the right-click line.
+
 ## 1.0.2 — 2026-12-19
 
 - `/igold button` no longer toggles the minimap button — hiding and
