@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.0.1" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.0.2" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -710,7 +710,7 @@ function IGOLD.ToggleMinimapButton()
         else IGOLD.minimapButton:Show() end
     end
     if ui.minimapHidden then
-        IGOLD.Print("the minimap button is hidden — the panel's tick or /igold button brings it back.")
+        IGOLD.Print("the minimap button is hidden.")
     else
         IGOLD.Print("the minimap button is shown.")
     end
@@ -1441,11 +1441,14 @@ if type(SlashCmdList) == "table" then
                 " — today's net: " .. IGOLD.FormatMoney(IGOLD.TodayNet(record)) ..
                 ". Nothing to set up: /igold hides or unhides the gold bar, and on Titan Panel too if you run it.")
             IGOLD.Print("/igold reset puts the gold bar back in the centre of the screen.")
-            IGOLD.Print("/igold button hides or unhides the minimap button.")
+            IGOLD.Print("/igold button opens the panel — the minimap button's tick is there.")
         elseif arg == "reset" then
             IGOLD.ResetAnchor()
         elseif arg == "button" then
-            IGOLD.ToggleMinimapButton()
+            -- Not a toggle (v1.0.2): hiding and unhiding happen
+            -- at the panel tick only (the family rule). The
+            -- command opens the panel, where the tick is.
+            IGOLD.ShowPanel()
         else
             IGOLD.ToggleAnchorNoted()
         end
