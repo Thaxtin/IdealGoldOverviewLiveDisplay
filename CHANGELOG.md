@@ -1,5 +1,8 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 0.3.3 — 2026-12-18
+- Fixed: the "Ideal" category now actually files in Titan's plugin menu — v0.3.2 wrote the display name to a list Titan doesn't read; fixed to Titan's documented locale route.
+
 ## 0.3.2 — 2026-12-18
 - Titan Panel: IGOLD now files under a new "Ideal" category in Titan's plugin menu — the first of the Ideal addons to do so (the family pilot).
 

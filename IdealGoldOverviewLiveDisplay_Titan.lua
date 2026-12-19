@@ -98,35 +98,61 @@ function IGOLD.TitanOnClick(frame, button)
     if type(toggle) == "function" then toggle(frame) end
 end
 
--- The "Ideal" category (v0.3.2, the family pilot): Titan's plugin
--- menu files a plugin under a heading only when its category matches
--- an entry in TITAN_PANEL_BUTTONS_PLUGIN_CATEGORY, with the heading
--- text read from the same index of TITAN_PANEL_MENU_CATEGORIES
--- (Titan.lua's menu build pairs the two lists by index). Titan's own
--- TitanGlobal.lua documents adding a category by table.insert into
--- both lists. The registry category itself resolves in TitanLDB as
--- (the .toc X-Category, mapped) OR the LDB object's category field
--- OR "General" — so the .toc carries no X-Category any more and the
--- object below is born with category = "Ideal"; these inserts give
--- that category a heading to file under. Guarded throughout: either
--- table missing or not a table means a silent skip, and the
+-- The "Ideal" category (v0.3.2, the family pilot; v0.3.3 fix): Titan's
+-- plugin menu files a plugin under a heading only when its category
+-- matches an entry in TITAN_PANEL_BUTTONS_PLUGIN_CATEGORY, with the
+-- heading text read from the same index of the menu-categories list
+-- (Titan.lua's menu build pairs the two lists by index). The catch —
+-- the v0.3.2 fault, proven live: that display list is NOT a global.
+-- It lives as a field of Titan's AceLocale locale table, and Titan's
+-- own TitanGlobal.lua documents adding a category by table.insert
+-- into the category global AND into that locale field, reached via
+-- LibStub("AceLocale-3.0"):GetLocale(TITAN_ID, true). v0.3.2 read a
+-- bare global that does not exist on the real client, got nil, and
+-- its coupled guard aborted before EITHER insert — so "Ideal" never
+-- became a heading and the plugin, filed under a category with no
+-- heading, appeared nowhere in the menu. The registry category
+-- itself resolves in TitanLDB as (the .toc X-Category, mapped) OR
+-- the LDB object's category field OR "General" — so the .toc
+-- carries no X-Category and the object below is born with
+-- category = "Ideal"; these inserts give that category a heading
+-- to file under. The two inserts are INDEPENDENTLY guarded: either
+-- route missing skips only its own insert, silently. The
 -- not-already-present check IS the one-time rule — another Ideal
 -- addon may have inserted it first, and a /reload must never
 -- duplicate it. No saved state.
 local function EnsureIdealCategory()
+    -- (a) The internal category list: a plain Titan global.
     local cats = TITAN_PANEL_BUTTONS_PLUGIN_CATEGORY
-    local menu = TITAN_PANEL_MENU_CATEGORIES
-    if type(cats) ~= "table" or type(menu) ~= "table" then return end
-    local present = false
-    for _, c in ipairs(cats) do
-        if c == "Ideal" then present = true break end
+    if type(cats) == "table" then
+        local present = false
+        for _, c in ipairs(cats) do
+            if c == "Ideal" then present = true break end
+        end
+        if not present then table.insert(cats, "Ideal") end
     end
-    if not present then table.insert(cats, "Ideal") end
-    present = false
-    for _, c in ipairs(menu) do
-        if c == "Ideal" then present = true break end
+    -- (b) The display list: a field of Titan's AceLocale locale
+    -- table, reached by Titan's documented route. LibStub on this
+    -- client is a callable table, so the lookup goes through pcall
+    -- exactly as the LibDataBroker lookup below does; silent (true)
+    -- so a missing AceLocale yields nil, not an error.
+    if LibStub then
+        local ok, AceLocale = pcall(LibStub, "AceLocale-3.0", true)
+        if ok and AceLocale and type(AceLocale.GetLocale) == "function" then
+            local okLocale, locale = pcall(AceLocale.GetLocale, AceLocale,
+                _G.TITAN_ID or "Titan", true)
+            if okLocale and type(locale) == "table" then
+                local menu = locale["TITAN_PANEL_MENU_CATEGORIES"]
+                if type(menu) == "table" then
+                    local present = false
+                    for _, c in ipairs(menu) do
+                        if c == "Ideal" then present = true break end
+                    end
+                    if not present then table.insert(menu, "Ideal") end
+                end
+            end
+        end
     end
-    if not present then table.insert(menu, "Ideal") end
 end
 
 -- Register the LDB feed — only when Titan Panel is present. With no
