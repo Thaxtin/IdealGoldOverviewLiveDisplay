@@ -1,5 +1,12 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 0.3.4 — 2026-12-18
+- The What's New / About panel now wears the family surface it shares with IDLE and IRS: the drawn banner plate behind the title, the Ideal seal ghosted behind the text, and the title set in Cinzel.
+- The panel now grows to fit its text — the What's New page no longer runs over the bottom of the panel.
+- New: /igold reset puts the gold bar back in the centre of the screen.
+- A saved bar position is now validated when it loads; one that no longer checks out is set aside and the bar starts centred instead.
+- Note: the new banner, seal and font files need one full game restart before they show.
+
 ## 0.3.3 — 2026-12-18
 - Fixed: the "Ideal" category now actually files in Titan's plugin menu — v0.3.2 wrote the display name to a list Titan doesn't read; fixed to Titan's documented locale route.
 

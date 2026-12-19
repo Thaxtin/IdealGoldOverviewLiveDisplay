@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.3.3" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.3.4" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -548,6 +548,24 @@ function IGOLD.BuildTooltip(tooltip, showControls)
     end
 end
 
+-- /igold reset (v0.3.4): the bar goes back to the centre of the
+-- screen. The saved position and the moved flag are cleared — the
+-- first-run hint returns with them, honestly — and the hidden
+-- state is NOT touched: a hidden bar stays hidden, it just lives
+-- at the centre now.
+function IGOLD.ResetAnchor()
+    local ui = IGOLD.UI()
+    if ui then
+        ui.point = nil
+        ui.moved = nil
+    end
+    if IGOLD.anchor then
+        IGOLD.anchor:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
+    IGOLD.RefreshAnchor()
+    IGOLD.Print("the gold bar is back in the centre of the screen.")
+end
+
 -- ---------------------------------------------------------------------------
 -- The standalone bar (the anchor) — v0.3.0. A small frame showing the
 -- current character's gold, sized to exactly fit its text. Locked by
@@ -581,6 +599,45 @@ function IGOLD.ToggleAnchor()
     if not ui then return end
     ui.hidden = not ui.hidden
     IGOLD.RefreshAnchor()
+end
+
+-- Validated restore (v0.3.4): the saved bar position is data from a
+-- previous session — it is checked before it is trusted, and applied
+-- inside a pcall. Any failure (the saved value is not a table, the
+-- point names are not strings, the offsets are not numbers, or the
+-- apply itself errors) falls back to centred, clears the saved point
+-- and the moved flag, and leaves one "uipoint" note in the anomaly
+-- log. No saved point at all is the ordinary first-install path and
+-- logs nothing.
+function IGOLD.ApplySavedPoint(bar)
+    local ui = IGOLD.UI()
+    local saved = ui and ui.point
+    if saved == nil then
+        -- First install: centre of the screen, where it can't be missed.
+        bar:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        return
+    end
+    local relPoint = (type(saved) == "table") and (saved.relPoint or saved.point) or nil
+    local valid = type(saved) == "table"
+        and type(saved.point) == "string"
+        and type(relPoint) == "string"
+        and type(saved.x) == "number"
+        and type(saved.y) == "number"
+    local applied = false
+    if valid then
+        applied = pcall(function()
+            bar:SetPoint(saved.point, UIParent, relPoint, saved.x, saved.y)
+        end)
+    end
+    if not applied then
+        if ui then
+            ui.point = nil
+            ui.moved = nil
+        end
+        IGOLD.LogAnomaly("uipoint",
+            "saved bar position failed validation; bar re-centred")
+        bar:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
 end
 
 function IGOLD.CreateAnchor()
@@ -647,15 +704,7 @@ function IGOLD.CreateAnchor()
         if tooltip and tooltip.Hide then tooltip:Hide() end
     end)
 
-    local ui = IGOLD.UI()
-    if ui and type(ui.point) == "table" and ui.point.point then
-        bar:SetPoint(ui.point.point, UIParent,
-            ui.point.relPoint or ui.point.point,
-            ui.point.x or 0, ui.point.y or 0)
-    else
-        -- First install: centre of the screen, where it can't be missed.
-        bar:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-    end
+    IGOLD.ApplySavedPoint(bar)
     IGOLD.anchor = bar
     IGOLD.RefreshAnchor()
     return bar
@@ -670,6 +719,7 @@ end
 -- and every open lands on What's New.
 -- ---------------------------------------------------------------------------
 IGOLD.WHATS_NEW = {
+    { "0.3.4", "The panel wears the family dress now — banner plate, ghosted Ideal seal, Cinzel title — and grows to fit its text instead of running over the bottom. New: /igold reset re-centres the gold bar, and a saved position that no longer checks out is set aside, not trusted. The new art and font files need one full game restart to show." },
     { "0.3.3", "Fixed: IGOLD now really does appear under the new \"Ideal\" heading in Titan Panel's plugin menu — 0.3.2 wrote the heading to a list Titan doesn't read." },
     { "0.3.2", "If you run Titan Panel, IGOLD now sits under a new \"Ideal\" heading in Titan's plugin menu, alongside the other Ideal addons." },
     { "0.3.1", "Fixed the login error on clients without Titan Panel — the bar and panel now create their backgrounds the way this client requires." },
@@ -717,13 +767,60 @@ function IGOLD.CreatePanel()
         tinsert(UISpecialFrames, "IdealGoldOverviewLiveDisplayPanel")
     end
 
+    -- The family surface (v0.3.4, adopted from IDLE/IRS's shipped
+    -- panel): the Ideal seal ghosted behind the text, the drawn
+    -- banner plate behind the title, and the title in Cinzel. The
+    -- art files (IdealMark.tga, IdealBanner.tga, CinzelBold.ttf)
+    -- are byte-for-byte the siblings' files; being new files, they
+    -- need one full game restart before the client will show them.
+    local watermark = panel:CreateTexture(nil, "ARTWORK")
+    watermark:SetDrawLayer("ARTWORK", 7)
+    watermark:SetSize(300, 300)
+    watermark:SetPoint("CENTER", panel, "CENTER", 0, -20)
+    watermark:SetTexture("Interface\\AddOns\\IdealGoldOverviewLiveDisplay\\IdealMark")
+    watermark:SetVertexColor(1, 0.82, 0.35)
+    watermark:SetAlpha(0.14)
+    panel.watermark = watermark
+
+    -- The plate in three texcoord slices — fixed caps, stretching
+    -- centre — at IDLE's exact geometry. No centre diamonds: at
+    -- this plate height they land on the title text.
+    local bannerPath = "Interface\\AddOns\\IdealGoldOverviewLiveDisplay\\IdealBanner"
+    local function BannerSlice(l, r)
+        local t = panel:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(bannerPath)
+        t:SetTexCoord(l, r, 0, 1)
+        t:SetHeight(52)
+        return t
+    end
+    local bLeft = BannerSlice(0, 0.125)
+    bLeft:SetPoint("TOPLEFT", panel, "TOPLEFT", 20, -8)
+    bLeft:SetWidth(104)
+    local bRight = BannerSlice(0.875, 1)
+    bRight:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -20, -8)
+    bRight:SetWidth(104)
+    local bCenter = BannerSlice(0.125, 0.875)
+    bCenter:SetPoint("TOPLEFT", bLeft, "TOPRIGHT", 0, 0)
+    bCenter:SetPoint("TOPRIGHT", bRight, "TOPLEFT", 0, 0)
+    panel.bannerSlices = { left = bLeft, center = bCenter, right = bRight }
+
     local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOP", panel, "TOP", 0, -14)
-    title:SetText("|cffffd200" .. IGOLD.NAME .. " " .. DisplayVersion() .. "|r")
+    -- The title wears Cinzel, the seal's lettering, over the plate.
+    -- Defensive, the siblings' pattern: if the font file ever fails
+    -- to load, SetFont returns false and the title falls back to
+    -- the stock large font instead of going blank.
+    panel.titleCinzel = title:SetFont(
+        "Interface\\AddOns\\IdealGoldOverviewLiveDisplay\\CinzelBold.ttf", 20, "")
+    if not panel.titleCinzel then
+        title:SetFontObject("GameFontNormalLarge")
+    end
+    title:SetPoint("TOP", panel, "TOP", 0, -17)
+    title:SetText(IGOLD.NAME .. " " .. DisplayVersion())
+    panel.title = title
 
     local function makePage()
         local page = CreateFrame("Frame", nil, panel)
-        page:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -72)
+        page:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -96)
         page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -18, 40)
         local text = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         text:SetPoint("TOPLEFT", page, "TOPLEFT", 2, -2)
@@ -743,6 +840,25 @@ function IGOLD.CreatePanel()
     about.text:SetText(IGOLD.AboutText())
     panel.about = about
 
+    -- Size the panel to its text (v0.3.4): at a fixed 320 the
+    -- What's New body outgrew the page and drew over the footer —
+    -- a FontString draws past its frame when the text is taller.
+    -- Both page texts are measured at their set width and the
+    -- panel takes the taller one's height, between the plate at
+    -- the top and the footer/Close at the bottom. The pages are
+    -- anchored TOPLEFT + BOTTOMRIGHT and the footer and Close are
+    -- bottom-anchored, so they ride the new height on their own.
+    -- Past the cap the family changelog carries the overflow —
+    -- no scrolling, by the family's settled shape.
+    local PANEL_TOP_OFFSET, PANEL_BOTTOM_OFFSET = 96, 40
+    local newsHeight = (whatsNew.text.GetStringHeight and whatsNew.text:GetStringHeight()) or 0
+    local aboutHeight = (about.text.GetStringHeight and about.text:GetStringHeight()) or 0
+    local panelHeight = PANEL_TOP_OFFSET + math.max(newsHeight, aboutHeight)
+        + PANEL_BOTTOM_OFFSET + 8
+    if panelHeight < 320 then panelHeight = 320 end
+    if panelHeight > 560 then panelHeight = 560 end
+    panel:SetSize(470, panelHeight)
+
     local foot = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     foot:SetPoint("BOTTOM", panel, "BOTTOM", 0, 12)
     foot:SetText("An Ideal addon by Thaxtin")
@@ -751,7 +867,7 @@ function IGOLD.CreatePanel()
     local function TabButton(text, x)
         local b = CreateFrame("Button", nil, panel)
         b:SetSize(118, 22)
-        b:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -40)
+        b:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -68)
         local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         label:SetAllPoints(b)
         label:SetText(text)
@@ -825,7 +941,8 @@ end
 -- ---------------------------------------------------------------------------
 -- Slash command: /igold hides or unhides the standalone bar (the
 -- backstop path for a bar that is hidden and can't be clicked);
--- /igold help prints the about line. There is nothing to configure.
+-- /igold reset re-centres the bar; /igold help prints the about
+-- line. There is nothing to configure.
 -- ---------------------------------------------------------------------------
 SLASH_IGOLD1 = "/igold"
 if type(SlashCmdList) == "table" then
@@ -836,6 +953,9 @@ if type(SlashCmdList) == "table" then
             IGOLD.Print(DisplayVersion() ..
                 " — today's net: " .. IGOLD.FormatMoney(IGOLD.TodayNet(record)) ..
                 ". Nothing to set up: the gold bar is on screen, and on Titan Panel too if you run it.")
+            IGOLD.Print("/igold reset puts the gold bar back in the centre of the screen.")
+        elseif arg == "reset" then
+            IGOLD.ResetAnchor()
         else
             IGOLD.ToggleAnchor()
         end
