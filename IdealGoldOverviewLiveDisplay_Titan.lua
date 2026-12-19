@@ -155,6 +155,21 @@ local function EnsureIdealCategory()
     end
 end
 
+-- The Titan tooltip: the core's shared rows, plus ONE line of this
+-- button's OWN. The Titan button's shift-right-click toggles the
+-- standalone bar, and since v0.3.7 its tooltip finally says so. The
+-- line lives HERE, not in the core's BuildTooltip: it documents this
+-- button's control, and the bar's tooltip carries only the bar's own
+-- controls (S27). The button never disappears, so the claim is true
+-- on this surface in every state — unlike the bar's own toggle,
+-- which v0.3.7 removed for exactly that reason.
+local function TitanTooltip(tooltip)
+    IGOLD.BuildTooltip(tooltip)
+    if tooltip and tooltip.AddLine then
+        tooltip:AddLine("Shift right click to hide or unhide the bar", 0.7, 0.7, 0.7)
+    end
+end
+
 -- Register the LDB feed — only when Titan Panel is present. With no
 -- Titan, nothing is registered and the standalone bar stands alone.
 function IGOLD.RegisterTitanFeed()
@@ -178,7 +193,7 @@ function IGOLD.RegisterTitanFeed()
         -- re-assert the text, so the feed always speaks for the
         -- live core.
         IGOLD.dataObject = existing
-        existing.OnTooltipShow = function(tooltip) IGOLD.BuildTooltip(tooltip) end
+        existing.OnTooltipShow = TitanTooltip
         existing.OnClick = function(frame, button) IGOLD.TitanOnClick(frame, button) end
         existing.text = IGOLD.BarText()
         return
@@ -202,7 +217,7 @@ function IGOLD.RegisterTitanFeed()
         text = IGOLD.BarText(),
         label = "IGOLD",
         icon = "Interface\\Icons\\INV_Misc_Coin_02",
-        OnTooltipShow = function(tooltip) IGOLD.BuildTooltip(tooltip) end,
+        OnTooltipShow = TitanTooltip,
         OnClick = function(frame, button) IGOLD.TitanOnClick(frame, button) end,
     })
 end

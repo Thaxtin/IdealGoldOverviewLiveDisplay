@@ -1,5 +1,8 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 0.3.7 — 2026-12-19
+- Simpler controls (Thaxtin's call): the gold bar's own shift-right-click hide is gone — /igold hides or unhides the bar, and a chat line at login says so. The Titan button keeps its shift-right-click toggle, and its tooltip now states it.
+
 ## 0.3.6 — 2026-12-19
 - Wording: the README, the panel's Controls line, the About notes and the addon list description claimed the bar's shift-right-click could bring the bar back; they now match the tooltip — shift-right-click hides the bar; /igold unhides it.
 

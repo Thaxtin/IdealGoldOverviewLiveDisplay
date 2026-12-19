@@ -1,6 +1,6 @@
 # Ideal Gold Overview, Live Display
 
-**Status: v0.3.6 — current build; wording fix: every surface now states the same truth as the tooltip about hiding and unhiding the bar. Awaiting HQ gate + live test.**
+**Status: v0.3.7 — current build; simpler controls: /igold hides or unhides the bar — the bar's own shift-right-click hide is gone, and the Titan button's tooltip now names its toggle. Awaiting HQ gate + live test.**
 
 A featherweight gold tracker for World of Warcraft Forever. It shows your current character's gold — on its own small bar, on Titan Panel, or both — coloured by whether you're up or down on the day, with a tooltip that breaks down today, yesterday, the week, the month, and every character's balance.
 
@@ -8,7 +8,7 @@ A featherweight gold tracker for World of Warcraft Forever. It shows your curren
 
 - The standalone bar shows your gold and nothing else, sized to fit it. A brand-new character shows 0g 0s 0c.
 - First install, it appears in the middle of your screen with "Shift left click to move" written on it. That note disappears the first time you move it.
-- **Shift-left-click** drags the bar. **Shift-right-click** hides it; /igold unhides it.
+- **Shift-left-click** drags the bar. **/igold** hides or unhides the bar.
 - Left-click the bar (or the Titan button) for the What's New / About panel.
 - The tooltip on the bar carries the same two reminders.
 

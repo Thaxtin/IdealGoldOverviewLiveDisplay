@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.3.6" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.3.7" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -497,9 +497,11 @@ function IGOLD.UpdateText()
 end
 
 -- The shared tooltip. Header is the mirror-rule form: short name +
--- version read from the .toc. showControls adds the two shift lines
--- at the bottom — those belong to the standalone bar ONLY; the Titan
--- tooltip never carries them (they do not apply to Titan's button).
+-- version read from the .toc. showControls adds the bar's own two
+-- control lines at the bottom — those belong to the standalone bar
+-- ONLY; the Titan tooltip never carries them (they do not apply to
+-- Titan's button). The Titan piece adds one line of its OWN there,
+-- for its own button's shift-right toggle (v0.3.7).
 function IGOLD.BuildTooltip(tooltip, showControls)
     if not tooltip or not tooltip.AddLine then return end
     local record = IGOLD.GetRecord(false)
@@ -544,7 +546,7 @@ function IGOLD.BuildTooltip(tooltip, showControls)
     tooltip:AddLine("Today counts from first sight each day.", 0.7, 0.7, 0.7)
     if showControls then
         tooltip:AddLine("Shift left click to drag", 0.7, 0.7, 0.7)
-        tooltip:AddLine("Shift right click to hide /igold to unhide", 0.7, 0.7, 0.7)
+        tooltip:AddLine("/igold to hide or unhide", 0.7, 0.7, 0.7)
     end
 end
 
@@ -570,11 +572,15 @@ end
 -- The standalone bar (the anchor) — v0.3.0. A small frame showing the
 -- current character's gold, sized to exactly fit its text. Locked by
 -- default: plain clicks never move it; SHIFT-left-click drags it.
--- SHIFT-right-click hides it; /igold unhides. Plain left-click opens the
--- What's New / About panel. Position, hidden state and the moved
--- flag live in the DB's account-wide `ui` table. NO auto-hide, ever:
--- the bar appears on first install in the centre of the screen with
--- the move hint written on it, and only the player hides it.
+-- /igold hides or unhides it — since v0.3.7 the bar carries no hide
+-- control of its own: a hidden bar takes no clicks, so its own toggle
+-- could only ever hide, never bring it back; the toggle lives on
+-- surfaces that stay visible (the slash command, and the Titan
+-- button's shift-right-click in the Titan piece). Plain left-click
+-- opens the What's New / About panel. Position, hidden state and the
+-- moved flag live in the DB's account-wide `ui` table. NO auto-hide,
+-- ever: the bar appears on first install in the centre of the screen
+-- with the move hint written on it, and only the player hides it.
 -- ---------------------------------------------------------------------------
 local ANCHOR_HEIGHT = 22
 local ANCHOR_PAD = 18 -- total horizontal padding around the text
@@ -663,8 +669,6 @@ function IGOLD.CreateAnchor()
         if button == "LeftButton" and ShiftDown() then
             self:StartMoving()
             IGOLD._anchorMoving = true
-        elseif button == "RightButton" and ShiftDown() then
-            IGOLD.ToggleAnchor()
         end
     end)
     bar:SetScript("OnMouseUp", function(self)
@@ -719,13 +723,14 @@ end
 -- and every open lands on What's New.
 -- ---------------------------------------------------------------------------
 IGOLD.WHATS_NEW = {
+    { "0.3.7", "Simpler controls: /igold hides or unhides the bar." },
     { "0.3.6", "Wording fix: every surface now says /igold unhides the bar." },
     { "0.3.5", "Tooltip fix: it now says /igold unhides the bar." },
-    { "0.3.4", "The panel wears the family dress now — banner plate, ghosted Ideal seal, Cinzel title — and grows to fit its text instead of running over the bottom. New: /igold reset re-centres the gold bar, and a saved position that no longer checks out is set aside, not trusted. The new art and font files need one full game restart to show." },
-    { "0.3.3", "Fixed: IGOLD now really does appear under the new \"Ideal\" heading in Titan Panel's plugin menu — 0.3.2 wrote the heading to a list Titan doesn't read." },
+    { "0.3.4", "The panel wears the family dress now — banner plate, ghosted Ideal seal, Cinzel title — and grows to fit its text. New: /igold reset re-centres the gold bar, and a saved position that no longer checks out is set aside, not trusted. New art and font need one full game restart to show." },
+    { "0.3.3", "Fixed: IGOLD now appears under the new \"Ideal\" heading in Titan Panel's plugin menu — 0.3.2 wrote it to a list Titan doesn't read." },
     { "0.3.2", "If you run Titan Panel, IGOLD now sits under a new \"Ideal\" heading in Titan's plugin menu, alongside the other Ideal addons." },
     { "0.3.1", "Fixed the login error on clients without Titan Panel — the bar and panel now create their backgrounds the way this client requires." },
-    { "0.3.0", "IGOLD stands on its own: a small gold bar you can put anywhere on screen — no Titan Panel needed. Shift-left-click drags it; shift-right-click hides or brings it back. If you do run Titan Panel, the IGOLD button is still there, showing the same numbers from the same core. Left-click either bar opens this panel." },
+    { "0.3.0", "IGOLD stands on its own: a small gold bar you can put anywhere on screen — no Titan Panel needed. Shift-left-click drags it. If you do run Titan Panel, the IGOLD button is still there, showing the same numbers from the same core. Left-click either bar opens this panel." },
     { "0.2.5", "Housekeeping: daily history older than two years is now trimmed at login, so the saved data stays small no matter how long you play." },
     { "0.2.4", "Quiet self-checks: the addon keeps a small, capped log of odd readings in its saved data — never normal days — so a problem can be spotted after the fact." },
 }
@@ -736,7 +741,7 @@ function IGOLD.WhatsNewText()
         parts[#parts + 1] = "|cffffd200" .. e[1] .. "|r  " .. e[2]
     end
     parts[#parts + 1] = "|cffffd200Controls:|r " ..
-        "Shift-left-click drags the bar. Shift-right-click hides it; /igold hides or unhides it. " ..
+        "Shift-left-click drags the bar. /igold hides or unhides it. " ..
         "Left-click opens this panel."
     return table.concat(parts, "\n\n")
 end
@@ -748,7 +753,7 @@ function IGOLD.AboutText()
         "An Ideal addon by Thaxtin.\n\n" ..
         "Questions or bugs: leave a comment on this addon's CurseForge page.\n\n" ..
         "|cffffd200Notes:|r\n" ..
-        "The standalone bar and the Titan Panel button show the same numbers and the same tooltip, and left-clicking either one opens this panel. Shift-left-click drags the bar; shift-right-click hides it; /igold hides or unhides it.\n\n" ..
+        "The standalone bar and the Titan Panel button show the same numbers and the same tooltip, and left-clicking either one opens this panel. Shift-left-click drags the bar; /igold hides or unhides it.\n\n" ..
         "What changed in each build: see the What's New tab."
 end
 
@@ -938,11 +943,16 @@ function IGOLD.OnLogin()
     -- with no Titan it registers nothing and the bar stands alone.
     if IGOLD.RegisterTitanFeed then IGOLD.RegisterTitanFeed() end
     IGOLD.UpdateText()
+    -- The load note (v0.3.7): one line at every login naming the
+    -- toggle, so the way back is stated where every player sees it —
+    -- not only on surfaces that can vanish.
+    IGOLD.Print("Type /igold to hide or unhide the gold bar.")
 end
 
 -- ---------------------------------------------------------------------------
--- Slash command: /igold hides or unhides the standalone bar (the
--- backstop path for a bar that is hidden and can't be clicked);
+-- Slash command: /igold on its own hides or unhides the standalone
+-- bar — the toggle that works from every state, hidden included, and
+-- since v0.3.7 the bar's only toggle besides the Titan button's;
 -- /igold reset re-centres the bar; /igold help prints the about
 -- line. There is nothing to configure.
 -- ---------------------------------------------------------------------------
@@ -954,12 +964,18 @@ if type(SlashCmdList) == "table" then
             local record = IGOLD.GetRecord(false)
             IGOLD.Print(DisplayVersion() ..
                 " — today's net: " .. IGOLD.FormatMoney(IGOLD.TodayNet(record)) ..
-                ". Nothing to set up: the gold bar is on screen, and on Titan Panel too if you run it.")
+                ". Nothing to set up: /igold hides or unhides the gold bar, and on Titan Panel too if you run it.")
             IGOLD.Print("/igold reset puts the gold bar back in the centre of the screen.")
         elseif arg == "reset" then
             IGOLD.ResetAnchor()
         else
             IGOLD.ToggleAnchor()
+            local ui = IGOLD.UI()
+            if ui and ui.hidden then
+                IGOLD.Print("the gold bar is hidden — /igold brings it back.")
+            elseif ui then
+                IGOLD.Print("the gold bar is shown.")
+            end
         end
     end
 end
