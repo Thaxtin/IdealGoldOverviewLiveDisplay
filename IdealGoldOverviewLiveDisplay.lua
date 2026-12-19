@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.3.11" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.3.12" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -607,6 +607,119 @@ function IGOLD.ToggleAnchor()
     IGOLD.RefreshAnchor()
 end
 
+-- The toggle with its spoken state (v0.3.12): /igold and the
+-- minimap button share it, so both tell the player what happened.
+function IGOLD.ToggleAnchorNoted()
+    IGOLD.ToggleAnchor()
+    local ui = IGOLD.UI()
+    if ui and ui.hidden then
+        IGOLD.Print("the gold bar is hidden — /igold brings it back.")
+    elseif ui then
+        IGOLD.Print("the gold bar is shown.")
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- The minimap button (v0.3.12) — Thaxtin's direction, reversing the
+-- 2026-12-15 no-button call: players expect a minimap button. Hand-
+-- rolled on IDLE's construction (no LibDBIcon): created at login,
+-- never at file scope (minimap skins and button collectors can
+-- miss a file-scope button — IDLE's vetting note). The icon is the
+-- game's own gold coin, Interface\\Icons\\INV_Misc_Coin_01 — the
+-- texture Forever peers ship (GuildBankToons, BagBrother). Left
+-- click hides or unhides the gold bar (the noted toggle, shared
+-- with /igold); right click AND HOLD drags the button around the
+-- ring, its angle saved account-wide in the ui table. /igold
+-- button hides or unhides the button itself (his hide option);
+-- it starts shown. The button is an unhide path that survives the
+-- bar being hidden and Titan being absent — the independence
+-- principle, on the minimap.
+-- ---------------------------------------------------------------------------
+function IGOLD.CreateMinimapButton()
+    if IGOLD.minimapButton then return end
+    if type(Minimap) ~= "table" and type(Minimap) ~= "userdata" then return end
+    local btn = CreateFrame("Button", "IdealGoldOverviewLiveDisplayMinimapButton", Minimap)
+    btn:SetSize(32, 32)
+    btn:SetFrameStrata("MEDIUM")
+    btn:SetFrameLevel(8)
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    btn:RegisterForDrag("RightButton")
+
+    local icon = btn:CreateTexture(nil, "BACKGROUND")
+    icon:SetSize(20, 20)
+    icon:SetPoint("CENTER", 0, 0)
+    icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
+
+    local border = btn:CreateTexture(nil, "OVERLAY")
+    border:SetSize(54, 54)
+    border:SetPoint("TOPLEFT", 0, 0)
+    border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+
+    btn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+
+    local function PlaceButton()
+        local ui = IGOLD.UI()
+        local angle = ui and ui.minimapAngle
+        if type(angle) ~= "number" then angle = 140 end
+        -- Forever's minimap is wider than the classic one IDLE's
+        -- fixed radius was tuned for: derive the radius live so
+        -- the button's centre sits ON the ring at any minimap size.
+        local radius = (Minimap:GetWidth() or 0) / 2
+        if radius <= 0 then radius = 80 end
+        local rad = math.rad(angle)
+        btn:SetPoint("CENTER", Minimap, "CENTER",
+            math.cos(rad) * radius, math.sin(rad) * radius)
+    end
+
+    btn:SetScript("OnDragStart", function(self) self.dragging = true end)
+    btn:SetScript("OnDragStop", function(self) self.dragging = false end)
+    btn:SetScript("OnUpdate", function(self)
+        if not self.dragging then return end
+        local mx, my = Minimap:GetCenter()
+        if not mx then return end
+        local cx, cy = GetCursorPosition()
+        local scale = Minimap:GetEffectiveScale() or 1
+        local ui = IGOLD.UI()
+        if ui then
+            ui.minimapAngle = math.deg((math.atan2 or math.atan)(cy / scale - my, cx / scale - mx))
+        end
+        PlaceButton()
+    end)
+    btn:SetScript("OnClick", function(_, button)
+        if button == "LeftButton" then IGOLD.ToggleAnchorNoted() end
+    end)
+    btn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        IGOLD.BuildTooltip(GameTooltip, false)
+        GameTooltip:AddLine("Left click to hide or unhide the gold bar", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("Right click and drag to move this button", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("/igold button hides this button", 0.7, 0.7, 0.7)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    IGOLD.minimapButton = btn
+    PlaceButton()
+    local ui = IGOLD.UI()
+    if ui and ui.minimapHidden then btn:Hide() end
+end
+
+-- /igold button (v0.3.12): the minimap button's own hide option.
+function IGOLD.ToggleMinimapButton()
+    local ui = IGOLD.UI()
+    if not ui then return end
+    ui.minimapHidden = not ui.minimapHidden
+    if IGOLD.minimapButton then
+        if ui.minimapHidden then IGOLD.minimapButton:Hide()
+        else IGOLD.minimapButton:Show() end
+    end
+    if ui.minimapHidden then
+        IGOLD.Print("the minimap button is hidden — /igold button brings it back.")
+    else
+        IGOLD.Print("the minimap button is shown.")
+    end
+end
+
 -- Validated restore (v0.3.4): the saved bar position is data from a
 -- previous session — it is checked before it is trusted, and applied
 -- inside a pcall. Any failure (the saved value is not a table, the
@@ -724,6 +837,7 @@ end
 -- lands on What's New.
 -- ---------------------------------------------------------------------------
 IGOLD.WHATS_NEW = {
+    { "0.3.12", "New: a gold-coin minimap button. Left click toggles the bar." },
     { "0.3.11", "Footer shortened; title fits; Titan tip names the gold bar." },
     { "0.3.10", "Panel takes the family standard — tabs, X, tagline, footer." },
     { "0.3.9", "Panel fixed: it moves, its buttons are drawn, About completed." },
@@ -732,12 +846,12 @@ IGOLD.WHATS_NEW = {
     { "0.3.6", "Wording fix: every surface now says /igold unhides the bar." },
     { "0.3.5", "Tooltip fix: it now says /igold unhides the bar." },
     { "0.3.4", "The panel gains plate, ghosted mark, Cinzel title; sizes to text. /igold reset re-centres the bar." },
-    { "0.3.3", "Fixed: IGOLD appears under the \"Ideal\" heading in Titan's plugin menu — 0.3.2 wrote it to a list Titan doesn't read." },
+    { "0.3.3", "Fixed: IGOLD joins Titan's plugin menu under \"Ideal\"." },
     { "0.3.2", "Titan Panel: IGOLD sits under a new \"Ideal\" heading." },
     { "0.3.1", "Fixed the login error on clients without Titan Panel — frames now build their backgrounds the way this client requires." },
     { "0.3.0", "IGOLD stands on its own — a small gold bar, no Titan needed. Shift-left-click drags it; the Titan button shows the same numbers." },
     { "0.2.5", "Housekeeping: history over two years old is trimmed at login." },
-    { "0.2.4", "Quiet self-checks: a small, capped log of odd readings in saved data — never normal days — so a problem can be spotted later." },
+    { "0.2.4", "Quiet self-checks: a capped log of odd readings in saved data." },
 }
 
 function IGOLD.WhatsNewText()
@@ -1190,6 +1304,7 @@ function IGOLD.OnLogin()
         IGOLD.EnsureDayStart(record, balance)
     end
     IGOLD.CreateAnchor()
+    IGOLD.CreateMinimapButton()
     -- The Titan piece registers the feed when Titan Panel is present;
     -- with no Titan it registers nothing and the bar stands alone.
     if IGOLD.RegisterTitanFeed then IGOLD.RegisterTitanFeed() end
@@ -1217,16 +1332,13 @@ if type(SlashCmdList) == "table" then
                 " — today's net: " .. IGOLD.FormatMoney(IGOLD.TodayNet(record)) ..
                 ". Nothing to set up: /igold hides or unhides the gold bar, and on Titan Panel too if you run it.")
             IGOLD.Print("/igold reset puts the gold bar back in the centre of the screen.")
+            IGOLD.Print("/igold button hides or unhides the minimap button.")
         elseif arg == "reset" then
             IGOLD.ResetAnchor()
+        elseif arg == "button" then
+            IGOLD.ToggleMinimapButton()
         else
-            IGOLD.ToggleAnchor()
-            local ui = IGOLD.UI()
-            if ui and ui.hidden then
-                IGOLD.Print("the gold bar is hidden — /igold brings it back.")
-            elseif ui then
-                IGOLD.Print("the gold bar is shown.")
-            end
+            IGOLD.ToggleAnchorNoted()
         end
     end
 end

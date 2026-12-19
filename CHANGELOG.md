@@ -1,5 +1,8 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 0.3.12 — 2026-12-19
+- New: a minimap button — a gold coin on the minimap's ring. Left-click it to hide or unhide the gold bar; right-click and hold to drag it around the ring (where you leave it is where it stays). Its tooltip shows the same gold breakdown as the bar, plus its own controls. To hide the button itself: /igold button (the same command brings it back). Thaxtin's direction — it reverses the addon's original no-minimap-button call; players expect a minimap button.
+
 ## 0.3.11 — 2026-12-19
 - Footer shortened to one line that fits inside the panel: "An Ideal addon by Thaxtin — Ideal Gold Overview, Live Display (/igold)". The other Ideal addons are listed on the About page, not the footer (Thaxtin's ruling; the 0.3.10 footer ran past the panel's edges, his live catch).
 - The title now fits its header: IGOLD's full name is the family's longest, and at the standard size the version's tail ran under the X (Thaxtin's live catch). The title steps its size down only until the whole name and version sit clear of the X — same lettering, same form.
