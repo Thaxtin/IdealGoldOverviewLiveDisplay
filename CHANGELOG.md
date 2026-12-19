@@ -1,5 +1,8 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 0.3.5 — 2026-12-19
+- Tooltip wording corrected (Thaxtin's catch, his words): the gold bar's tooltip now reads "Shift right click to hide /igold to unhide". The old line claimed shift-right-click would unhide the bar too — it can't; a hidden bar takes no clicks, and /igold is the way back.
+
 ## 0.3.4 — 2026-12-18
 - The What's New / About panel now wears the family surface it shares with IDLE and IRS: the drawn banner plate behind the title, the Ideal seal ghosted behind the text, and the title set in Cinzel.
 - The panel now grows to fit its text — the What's New page no longer runs over the bottom of the panel.

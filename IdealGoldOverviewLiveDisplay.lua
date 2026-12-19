@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.3.4" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.3.5" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -544,7 +544,7 @@ function IGOLD.BuildTooltip(tooltip, showControls)
     tooltip:AddLine("Today counts from first sight each day.", 0.7, 0.7, 0.7)
     if showControls then
         tooltip:AddLine("Shift left click to drag", 0.7, 0.7, 0.7)
-        tooltip:AddLine("Shift right click to hide/unhide", 0.7, 0.7, 0.7)
+        tooltip:AddLine("Shift right click to hide /igold to unhide", 0.7, 0.7, 0.7)
     end
 end
 
@@ -719,6 +719,7 @@ end
 -- and every open lands on What's New.
 -- ---------------------------------------------------------------------------
 IGOLD.WHATS_NEW = {
+    { "0.3.5", "Tooltip fix: it now says /igold unhides the bar." },
     { "0.3.4", "The panel wears the family dress now — banner plate, ghosted Ideal seal, Cinzel title — and grows to fit its text instead of running over the bottom. New: /igold reset re-centres the gold bar, and a saved position that no longer checks out is set aside, not trusted. The new art and font files need one full game restart to show." },
     { "0.3.3", "Fixed: IGOLD now really does appear under the new \"Ideal\" heading in Titan Panel's plugin menu — 0.3.2 wrote the heading to a list Titan doesn't read." },
     { "0.3.2", "If you run Titan Panel, IGOLD now sits under a new \"Ideal\" heading in Titan's plugin menu, alongside the other Ideal addons." },
