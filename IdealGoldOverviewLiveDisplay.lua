@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.3.10" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.3.11" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -724,18 +724,19 @@ end
 -- lands on What's New.
 -- ---------------------------------------------------------------------------
 IGOLD.WHATS_NEW = {
+    { "0.3.11", "Footer shortened; title fits; Titan tip names the gold bar." },
     { "0.3.10", "Panel takes the family standard — tabs, X, tagline, footer." },
     { "0.3.9", "Panel fixed: it moves, its buttons are drawn, About completed." },
     { "0.3.8", "Panel watermark now uses the coloured family seal." },
     { "0.3.7", "Simpler controls: /igold hides or unhides the bar." },
     { "0.3.6", "Wording fix: every surface now says /igold unhides the bar." },
     { "0.3.5", "Tooltip fix: it now says /igold unhides the bar." },
-    { "0.3.4", "The panel gains plate, ghosted mark, Cinzel title; sizes to text. /igold reset re-centres the bar; a bad saved position is set aside." },
+    { "0.3.4", "The panel gains plate, ghosted mark, Cinzel title; sizes to text. /igold reset re-centres the bar." },
     { "0.3.3", "Fixed: IGOLD appears under the \"Ideal\" heading in Titan's plugin menu — 0.3.2 wrote it to a list Titan doesn't read." },
     { "0.3.2", "Titan Panel: IGOLD sits under a new \"Ideal\" heading." },
     { "0.3.1", "Fixed the login error on clients without Titan Panel — frames now build their backgrounds the way this client requires." },
-    { "0.3.0", "IGOLD stands on its own: a small gold bar you can put anywhere — no Titan needed. Shift-left-click drags it. The Titan button shows the same numbers. Left-click either opens this panel." },
-    { "0.2.5", "Housekeeping: daily history over two years old is trimmed at login, keeping saved data small." },
+    { "0.3.0", "IGOLD stands on its own — a small gold bar, no Titan needed. Shift-left-click drags it; the Titan button shows the same numbers." },
+    { "0.2.5", "Housekeeping: history over two years old is trimmed at login." },
     { "0.2.4", "Quiet self-checks: a small, capped log of odd readings in saved data — never normal days — so a problem can be spotted later." },
 }
 
@@ -748,6 +749,23 @@ function IGOLD.WhatsNewText()
         "Shift-left-click drags the bar. /igold hides or unhides it. " ..
         "Left-click opens this panel."
     return table.concat(parts, "\n\n")
+end
+
+-- The title fit (v0.3.11): TITLE_MAX_W is the panel's 470 less
+-- the house X's ~34 on the right, mirrored on the left so the
+-- centred title clears it. FitTitle steps Cinzel down from the
+-- SOP's 20pt, re-measuring the real string each step, and floors
+-- at 14. It measures the string the client actually renders —
+-- never an estimate.
+IGOLD.TITLE_FONT = "Interface\\AddOns\\IdealGoldOverviewLiveDisplay\\CinzelBold.ttf"
+IGOLD.TITLE_MAX_W = 402
+function IGOLD.FitTitle(fs)
+    local size = 20
+    while size > 14 and (fs:GetStringWidth() or 0) > IGOLD.TITLE_MAX_W do
+        size = size - 1
+        if not fs:SetFont(IGOLD.TITLE_FONT, size, "") then break end
+    end
+    return size
 end
 
 -- The About page as BLOCKS (v0.3.10, SOP §9): the family master's
@@ -880,8 +898,7 @@ function IGOLD.CreatePanel()
     -- Defensive, the siblings' pattern: if the font file ever fails
     -- to load, SetFont returns false and the title falls back to
     -- the stock large font instead of going blank.
-    panel.titleCinzel = title:SetFont(
-        "Interface\\AddOns\\IdealGoldOverviewLiveDisplay\\CinzelBold.ttf", 20, "")
+    panel.titleCinzel = title:SetFont(IGOLD.TITLE_FONT, 20, "")
     if not panel.titleCinzel then
         title:SetFontObject("GameFontNormalLarge")
     end
@@ -891,6 +908,17 @@ function IGOLD.CreatePanel()
     -- yellow is never a text colour by accident.
     title:SetText(IGOLD.NAME .. " v" .. DisplayVersion())
     title:SetTextColor(0.83, 0.69, 0.22)
+    -- Fit (Thaxtin's live catch, 2026-12-19): IGOLD's full name is
+    -- the family's longest — at 20pt the string runs the panel's
+    -- whole width and the version's tail lands under the house X.
+    -- FitTitle steps the size down until the title's own measured
+    -- width clears the X with a matching margin on the left. The
+    -- form — full name + version, Cinzel — does not change; only
+    -- the size moves, and only when it must. (The fallback font is
+    -- narrower and needs no fitting.)
+    if panel.titleCinzel then
+        IGOLD.FitTitle(title)
+    end
     panel.title = title
 
     -- The subtitle (SOP §5): the slot is always filled — one short
@@ -1059,7 +1087,7 @@ function IGOLD.CreatePanel()
     -- descriptions — in the signature dim gold.
     local foot = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     foot:SetPoint("BOTTOM", panel, "BOTTOM", 0, 12)
-    foot:SetText("An Ideal addon by Thaxtin  |  Also: Ideal Reminder System (/irs)  |  Also: Ideal Dungeon Level Explorer (/idle)")
+    foot:SetText("An Ideal addon by Thaxtin — Ideal Gold Overview, Live Display (/igold)")
     foot:SetTextColor(0.62, 0.53, 0.36)
     panel.footer = foot
 

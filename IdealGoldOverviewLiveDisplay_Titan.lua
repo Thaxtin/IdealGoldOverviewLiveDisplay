@@ -166,7 +166,7 @@ end
 local function TitanTooltip(tooltip)
     IGOLD.BuildTooltip(tooltip)
     if tooltip and tooltip.AddLine then
-        tooltip:AddLine("Shift right click to hide or unhide the bar", 0.7, 0.7, 0.7)
+        tooltip:AddLine("Shift right click to hide or unhide the gold bar", 0.7, 0.7, 0.7)
     end
 end
 

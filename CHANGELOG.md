@@ -1,5 +1,10 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 0.3.11 — 2026-12-19
+- Footer shortened to one line that fits inside the panel: "An Ideal addon by Thaxtin — Ideal Gold Overview, Live Display (/igold)". The other Ideal addons are listed on the About page, not the footer (Thaxtin's ruling; the 0.3.10 footer ran past the panel's edges, his live catch).
+- The title now fits its header: IGOLD's full name is the family's longest, and at the standard size the version's tail ran under the X (Thaxtin's live catch). The title steps its size down only until the whole name and version sit clear of the X — same lettering, same form.
+- The Titan button's tooltip now says "hide or unhide the gold bar" — the bar it means is IGOLD's own gold bar, not Titan's bar.
+
 ## 0.3.10 — 2026-12-19
 - The panel takes the full family standard — the same basics the other Ideal panels ship. The What's New / About tabs are house buttons in the family colours, with a gold line under the tab you are on and the other tab dimmed, and the labelled Close button at the bottom is gone: the X in the top-right corner closes the panel now (Esc still works too).
 - A tagline sits under the title: "Your gold, day by day."
