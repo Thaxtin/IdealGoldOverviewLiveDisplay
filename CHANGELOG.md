@@ -1,5 +1,10 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 0.3.9 — 2026-12-19
+- Panel rebuilt to the family spec (Thaxtin's live catches on 0.3.8): the panel now drags like its siblings', the What's New / About tabs and the Close button are drawn buttons with the house face and gold edge, and the About page is completed from the family master — the licence line, the other Ideal addons, and the pointer to the What's New tab.
+- About scrolls (Thaxtin's ruling): with all eight family entries the completed About outgrew the panel, so the About page now scrolls with the mouse wheel — the full family text stays whole, at the panel's usual size. (IGUI's scrolling pages are the family precedent.)
+- Watermark settlement (HQ): the ghosted panel watermark is the Ideal mark again. HQ retracted its 0.3.7 gate catch and filed the carve-out — the coloured seal's opaque crimson field can't ghost, so panel watermarks carry the mark (as IRS's and IDLE's panels do); the seal stays as the Titan / AddOns-list icon.
+
 ## 0.3.8 — 2026-12-19
 - Fixed (HQ gate catch on 0.3.7): the panel's ghosted watermark carried the black-and-white mark, which is Lab-only — player-facing surfaces carry the coloured family seal. The watermark now uses the coloured IdealSeal that already ships with the addon, and the unused mark file no longer ships.
 
