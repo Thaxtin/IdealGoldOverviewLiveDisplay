@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.3.12" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.0.0" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -132,21 +132,11 @@ end
 -- a normal day writes NOTHING. Never prints, never errors. The cap
 -- is part of the rule: 50 entries, the oldest fall off.
 -- ---------------------------------------------------------------------------
-local LOG_CAP = 50
-
+-- SHIPPING BUILD (v1.0.0): the anomaly log is stripped, per the
+-- family rule — test builds log, shipping builds do not. The call
+-- sites stay (they are woven through the guards) and land on this
+-- no-op; nothing is recorded and no log table is ever created.
 function IGOLD.LogAnomaly(kind, message)
-    pcall(function()
-        if not IGOLD.db then return end
-        if type(IGOLD.db.log) ~= "table" then IGOLD.db.log = {} end
-        local log = IGOLD.db.log
-        log[#log + 1] = {
-            v = DisplayVersion(),
-            d = IGOLD.TodayKey(),
-            k = tostring(kind),
-            m = tostring(message),
-        }
-        while #log > LOG_CAP do table.remove(log, 1) end
-    end)
 end
 
 -- Secret-value guard (family rule: on this client any value the game
@@ -266,7 +256,7 @@ end
 -- table is account-wide UI preference (anchor position / hidden /
 -- moved) — NOT per character; character records are untouched by it.
 -- ---------------------------------------------------------------------------
-local DEFAULTS = { characters = {}, log = {}, ui = {} }
+local DEFAULTS = { characters = {}, ui = {} }
 
 local function DeepMerge(dst, src)
     for k, v in pairs(src) do
@@ -283,6 +273,7 @@ function IGOLD.InitDB()
     if type(_G[DB_NAME]) ~= "table" then _G[DB_NAME] = {} end
     DeepMerge(_G[DB_NAME], DEFAULTS)
     IGOLD.db = _G[DB_NAME]
+    IGOLD.db.log = nil -- shed any pre-publish test log (shipping builds carry none)
     CheckDateKey()
     IGOLD.PruneDaily()
     return IGOLD.db
@@ -671,7 +662,10 @@ function IGOLD.CreateMinimapButton()
             math.cos(rad) * radius, math.sin(rad) * radius)
     end
 
-    btn:SetScript("OnDragStart", function(self) self.dragging = true end)
+    btn:SetScript("OnDragStart", function(self)
+        self.dragging = true
+        IGOLD.HideMinimapMenu()
+    end)
     btn:SetScript("OnDragStop", function(self) self.dragging = false end)
     btn:SetScript("OnUpdate", function(self)
         if not self.dragging then return end
@@ -686,13 +680,17 @@ function IGOLD.CreateMinimapButton()
         PlaceButton()
     end)
     btn:SetScript("OnClick", function(_, button)
-        if button == "LeftButton" then IGOLD.ToggleAnchorNoted() end
+        if button == "LeftButton" then
+            IGOLD.ToggleAnchorNoted()
+        elseif button == "RightButton" then
+            IGOLD.ToggleMinimapMenu()
+        end
     end)
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         IGOLD.BuildTooltip(GameTooltip, false)
         GameTooltip:AddLine("Left click to hide or unhide the gold bar", 0.7, 0.7, 0.7)
-        GameTooltip:AddLine("Right click and drag to move this button", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("Right click for the menu — drag to move this button", 0.7, 0.7, 0.7)
         GameTooltip:AddLine("/igold button hides this button", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
@@ -706,6 +704,7 @@ end
 
 -- /igold button (v0.3.12): the minimap button's own hide option.
 function IGOLD.ToggleMinimapButton()
+    IGOLD.HideMinimapMenu()
     local ui = IGOLD.UI()
     if not ui then return end
     ui.minimapHidden = not ui.minimapHidden
@@ -836,32 +835,22 @@ end
 -- Built lazily on first click — never at login — and every open
 -- lands on What's New.
 -- ---------------------------------------------------------------------------
+-- The What's New page starts at publish (SOP §11): one line,
+-- "Published <date>", and it grows from there — post-publish
+-- entries land above the Published line, which anchors the
+-- bottom, and the page caps at the last five versions. The
+-- pre-publish build history lives in the repo changelog, never
+-- on this page.
 IGOLD.WHATS_NEW = {
-    { "0.3.12", "New: a gold-coin minimap button. Left click toggles the bar." },
-    { "0.3.11", "Footer shortened; title fits; Titan tip names the gold bar." },
-    { "0.3.10", "Panel takes the family standard — tabs, X, tagline, footer." },
-    { "0.3.9", "Panel fixed: it moves, its buttons are drawn, About completed." },
-    { "0.3.8", "Panel watermark now uses the coloured family seal." },
-    { "0.3.7", "Simpler controls: /igold hides or unhides the bar." },
-    { "0.3.6", "Wording fix: every surface now says /igold unhides the bar." },
-    { "0.3.5", "Tooltip fix: it now says /igold unhides the bar." },
-    { "0.3.4", "The panel gains plate, ghosted mark, Cinzel title; sizes to text. /igold reset re-centres the bar." },
-    { "0.3.3", "Fixed: IGOLD joins Titan's plugin menu under \"Ideal\"." },
-    { "0.3.2", "Titan Panel: IGOLD sits under a new \"Ideal\" heading." },
-    { "0.3.1", "Fixed the login error on clients without Titan Panel — frames now build their backgrounds the way this client requires." },
-    { "0.3.0", "IGOLD stands on its own — a small gold bar, no Titan needed. Shift-left-click drags it; the Titan button shows the same numbers." },
-    { "0.2.5", "Housekeeping: history over two years old is trimmed at login." },
-    { "0.2.4", "Quiet self-checks: a capped log of odd readings in saved data." },
 }
+IGOLD.PUBLISHED_LINE = "Published December 19, 2026"
 
 function IGOLD.WhatsNewText()
     local parts = {}
     for _, e in ipairs(IGOLD.WHATS_NEW) do
         parts[#parts + 1] = "|cffffd200" .. e[1] .. "|r  " .. e[2]
     end
-    parts[#parts + 1] = "|cffffd200Controls:|r " ..
-        "Shift-left-click drags the bar. /igold hides or unhides it. " ..
-        "Left-click opens this panel."
+    parts[#parts + 1] = IGOLD.PUBLISHED_LINE
     return table.concat(parts, "\n\n")
 end
 
@@ -910,6 +899,10 @@ function IGOLD.AboutBlocks()
           text = "|cffffd200Ideal Reminder System (IRS)|r — Lightweight buff, weapon-enchant and item reminders for WoW Forever. Auto class presets, party Soulstone tracking, and click-to-add custom reminders — no IDs to type." },
         { key = "idle",
           text = "|cffffd200Ideal Dungeon Level Explorer (IDLE)|r — dungeon timing at a glance: the level you can pick up ALL of a dungeon's quests, and the level you can realistically complete them all. Opens from its minimap button (the Dungeon Finder eye)." },
+        { key = "imob",
+          text = "|cffffd200Ideal Monster Observation Bank (IMOB)|r — Quietly learns the truth about WoW Forever mobs — what they cast, what they drop, and whether they run — from real fights, and banks it for your tooltips." },
+        { key = "iopen",
+          text = "|cffffd200Ideal One-Click Purveyor, Evaluator & Net (IOPEN)|r — Shows whether the profession items in your bags are worth more disenchanted or sold — labelled prices on every bag tooltip, and one click to process them." },
         { key = "notes",
           text = "|cffffd200Notes:|r The standalone bar and the Titan Panel button show the same numbers and the same tooltip, and left-clicking either one opens this panel. Shift-left-click drags the bar; /igold hides or unhides it." },
         { key = "pointer",
@@ -928,6 +921,80 @@ local function HouseBackdrop(frame, bgR, bgG, bgB, edge)
         edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
     frame:SetBackdropColor(bgR, bgG, bgB, 1)
     frame:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
+end
+
+-- The coin's right-click menu (v1.0.0, the no-one-click rule): the
+-- same two jobs the rule names for IGOLD — hide/unhide the bar
+-- (labelled by its current state) and hide this button — on a
+-- small house-kit frame, per HQ's ruling (the house kit, not the
+-- dropdown API). A plain right click opens it; the right-hold
+-- drag is untouched (the client splits click from drag itself).
+function IGOLD.HideMinimapMenu()
+    if IGOLD.minimapMenu then IGOLD.minimapMenu:Hide() end
+    if IGOLD.minimapMenuCatch then IGOLD.minimapMenuCatch:Hide() end
+end
+
+local function BuildMinimapMenu()
+    if IGOLD.minimapMenu then return IGOLD.minimapMenu end
+    local catch = CreateFrame("Button", nil, UIParent)
+    catch:SetAllPoints(UIParent)
+    catch:SetFrameStrata("HIGH")
+    catch:SetScript("OnClick", function() IGOLD.HideMinimapMenu() end)
+    catch:Hide()
+    IGOLD.minimapMenuCatch = catch
+
+    local menu = CreateFrame("Frame", "IdealGoldOverviewLiveDisplayMinimapMenu",
+        UIParent, "BackdropTemplate")
+    HouseBackdrop(menu, 0.10, 0.10, 0.11, HOUSE_EDGE)
+    menu:SetSize(184, 64)
+    menu:SetFrameStrata("DIALOG")
+    menu:SetClampedToScreen(true)
+    if UISpecialFrames then
+        table.insert(UISpecialFrames, "IdealGoldOverviewLiveDisplayMinimapMenu")
+    end
+    local function Entry(y, onClick)
+        local b = CreateFrame("Button", nil, menu, "BackdropTemplate")
+        HouseBackdrop(b, 0.23, 0.06, 0.05, HOUSE_EDGE)
+        b:SetSize(172, 24)
+        b:SetPoint("TOPLEFT", menu, "TOPLEFT", 6, y)
+        local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        label:SetPoint("LEFT", b, "LEFT", 8, 0)
+        label:SetTextColor(0.92, 0.90, 0.84)
+        b.label = label
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetTexture("Interface\\Buttons\\WHITE8X8")
+        hl:SetVertexColor(1, 0.85, 0.4, 0.16)
+        hl:SetAllPoints(b)
+        b:SetHighlightTexture(hl)
+        b:SetScript("OnClick", onClick)
+        return b
+    end
+    menu.barEntry = Entry(-6, function()
+        IGOLD.ToggleAnchorNoted()
+        IGOLD.HideMinimapMenu()
+    end)
+    menu.buttonEntry = Entry(-34, function()
+        IGOLD.ToggleMinimapButton()
+        IGOLD.HideMinimapMenu()
+    end)
+    menu.buttonEntry.label:SetText("Hide this button")
+    menu:Hide()
+    IGOLD.minimapMenu = menu
+    return menu
+end
+
+function IGOLD.ToggleMinimapMenu()
+    local menu = BuildMinimapMenu()
+    if menu:IsShown() then
+        IGOLD.HideMinimapMenu()
+        return
+    end
+    local hidden = IGOLD.db and IGOLD.db.ui and IGOLD.db.ui.hidden
+    menu.barEntry.label:SetText(hidden and "Unhide the gold bar" or "Hide the gold bar")
+    menu:ClearAllPoints()
+    menu:SetPoint("TOP", IGOLD.minimapButton, "BOTTOM", 0, -2)
+    IGOLD.minimapMenuCatch:Show()
+    menu:Show()
 end
 local function HouseHighlight(frame)
     local hi = frame:CreateTexture()
@@ -1053,17 +1120,83 @@ function IGOLD.CreatePanel()
         page:Hide()
         return page
     end
-    local function styleText(text)
-        text:SetWidth(430)
-        text:SetJustifyH("LEFT")
-        text:SetTextColor(0.92, 0.90, 0.84)
-        return text
-    end
-
     local whatsNew = makePage()
-    whatsNew.text = styleText(whatsNew:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
-    whatsNew.text:SetPoint("TOPLEFT", whatsNew, "TOPLEFT", 2, -2)
-    whatsNew.text:SetText(IGOLD.WhatsNewText())
+    local NEWS_W = 416
+    local newsScroll = CreateFrame("ScrollFrame", nil, whatsNew)
+    newsScroll:SetPoint("TOPLEFT", whatsNew, "TOPLEFT", 2, -2)
+    newsScroll:SetPoint("BOTTOMRIGHT", whatsNew, "BOTTOMRIGHT", -16, 2)
+    newsScroll:EnableMouse(true)
+    newsScroll:EnableMouseWheel(true)
+    local newsChild = CreateFrame("Frame", nil, newsScroll)
+    newsChild:SetSize(NEWS_W, 1)
+    newsScroll:SetScrollChild(newsChild)
+    local newsText = newsChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    newsText:SetWidth(NEWS_W)
+    newsText:SetJustifyH("LEFT")
+    newsText:SetTextColor(0.92, 0.90, 0.84)
+    newsText:SetPoint("TOPLEFT", newsChild, "TOPLEFT", 0, -6)
+    newsText:SetText(IGOLD.WhatsNewText())
+    newsChild:SetHeight((newsText:GetStringHeight() or 0) + 12)
+    whatsNew.text = newsText
+    whatsNew.scroll = newsScroll
+    whatsNew.scrollChild = newsChild
+    local newsBar = CreateFrame("Slider", nil, whatsNew)
+    newsBar:SetOrientation("VERTICAL")
+    newsBar:SetWidth(10)
+    newsBar:SetPoint("TOPRIGHT", whatsNew, "TOPRIGHT", -2, -2)
+    newsBar:SetPoint("BOTTOMRIGHT", whatsNew, "BOTTOMRIGHT", -2, 2)
+    newsBar:SetMinMaxValues(0, 0)
+    newsBar:SetValueStep(1)
+    newsBar:SetValue(0)
+    local newsThumb = newsBar:CreateTexture(nil, "OVERLAY")
+    newsThumb:SetTexture("Interface\\Buttons\\WHITE8X8")
+    newsThumb:SetVertexColor(0.55, 0.48, 0.3)
+    newsThumb:SetSize(10, 36)
+    newsBar:SetThumbTexture(newsThumb)
+    newsBar:EnableMouseWheel(true)
+    whatsNew.bar = newsBar
+    local newsSyncing = false
+    local function syncNewsBar()
+        newsSyncing = true
+        newsBar:SetValue(newsScroll:GetVerticalScroll() or 0)
+        newsSyncing = false
+    end
+    local function stepNews(delta)
+        local range = newsScroll:GetVerticalScrollRange() or 0
+        local new = (newsScroll:GetVerticalScroll() or 0) - (delta or 0) * 24
+        if new < 0 then new = 0 end
+        if new > range then new = range end
+        newsScroll:SetVerticalScroll(new)
+        syncNewsBar()
+    end
+    newsScroll:SetScript("OnMouseWheel", function(_, delta) stepNews(delta) end)
+    newsBar:SetScript("OnMouseWheel", function(_, delta) stepNews(delta) end)
+    newsBar:SetScript("OnValueChanged", function(_, value)
+        if newsSyncing then return end
+        newsScroll:SetVerticalScroll(value)
+    end)
+    local function UpdateNewsBar()
+        local range = newsScroll:GetVerticalScrollRange() or 0
+        newsBar:SetMinMaxValues(0, range)
+        local v = newsScroll:GetVerticalScroll() or 0
+        if v > range then
+            newsScroll:SetVerticalScroll(range)
+            v = range
+        end
+        newsSyncing = true
+        newsBar:SetValue(v)
+        newsSyncing = false
+        newsBar:SetShown(range > 0)
+    end
+    whatsNew.updateBar = UpdateNewsBar
+    local function ResetNewsScroll()
+        newsScroll:SetVerticalScroll(0)
+        newsSyncing = true
+        newsBar:SetValue(0)
+        newsSyncing = false
+    end
+    whatsNew.resetScroll = ResetNewsScroll
+    UpdateNewsBar()
     panel.whatsNew = whatsNew
 
     -- The About page (v0.3.10, SOP §§8–9): the master's content as
@@ -1246,6 +1379,7 @@ function IGOLD.CreatePanel()
         whatsNewTab.underline:SetShown(news)
         aboutTab.underline:SetShown(not news)
         if not news then ResetAboutScroll() end
+        if news and whatsNew.resetScroll then whatsNew.resetScroll() end
         panel.view = which
     end
     panel.ShowView = ShowView
@@ -1284,6 +1418,15 @@ function IGOLD.ShowPanel()
     panel.ShowView("news")
     if panel.about and panel.about.resetScroll then
         panel.about.resetScroll()
+    end
+    if panel.whatsNew and panel.whatsNew.resetScroll then
+        panel.whatsNew.resetScroll()
+    end
+    if panel.whatsNew and panel.whatsNew.updateBar then
+        panel.whatsNew.updateBar()
+    end
+    if panel.about and panel.about.updateBar then
+        panel.about.updateBar()
     end
     panel:Show()
 end

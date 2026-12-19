@@ -1,5 +1,11 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 1.0.0 — 2026-12-19 — First public release
+
+- IGOLD is public: a featherweight gold tracker for WoW Forever — your gold on its own small bar, on Titan Panel, or both, coloured by whether you are up or down on the day, with today, yesterday, this week, this month, every character’s balance and the all-characters total in the tooltip. No setup: install, done.
+- New: the gold-coin minimap button has a right-click menu — hide or unhide the bar, or hide the button itself (right-click and hold still drags it).
+- The Titan button’s tooltip now states its clicks: left opens the panel, right opens Options, shift-right hides or unhides the bar.
+
 ## 0.3.12 — 2026-12-19
 - New: a minimap button — a gold coin on the minimap's ring. Left-click it to hide or unhide the gold bar; right-click and hold to drag it around the ring (where you leave it is where it stays). Its tooltip shows the same gold breakdown as the bar, plus its own controls. To hide the button itself: /igold button (the same command brings it back). Thaxtin's direction — it reverses the addon's original no-minimap-button call; players expect a minimap button.
 

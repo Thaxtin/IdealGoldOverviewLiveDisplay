@@ -166,6 +166,12 @@ end
 local function TitanTooltip(tooltip)
     IGOLD.BuildTooltip(tooltip)
     if tooltip and tooltip.AddLine then
+        -- The standard pair (the no-one-click rule, Thaxtin's
+        -- wording): the left click's destination, then "Options"
+        -- for the right click's menu — then this button's own
+        -- third gesture as its own line.
+        tooltip:AddLine("Left click: open the Ideal Gold Overview, Live Display panel", 0.7, 0.7, 0.7)
+        tooltip:AddLine("Right click: Options", 0.7, 0.7, 0.7)
         tooltip:AddLine("Shift right click to hide or unhide the gold bar", 0.7, 0.7, 0.7)
     end
 end
