@@ -1,5 +1,8 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 0.3.6 — 2026-12-19
+- Wording: the README, the panel's Controls line, the About notes and the addon list description claimed the bar's shift-right-click could bring the bar back; they now match the tooltip — shift-right-click hides the bar; /igold unhides it.
+
 ## 0.3.5 — 2026-12-19
 - Tooltip wording corrected (Thaxtin's catch, his words): the gold bar's tooltip now reads "Shift right click to hide /igold to unhide". The old line claimed shift-right-click would unhide the bar too — it can't; a hidden bar takes no clicks, and /igold is the way back.
 

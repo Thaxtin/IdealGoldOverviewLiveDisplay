@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.3.5" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.3.6" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -570,7 +570,7 @@ end
 -- The standalone bar (the anchor) — v0.3.0. A small frame showing the
 -- current character's gold, sized to exactly fit its text. Locked by
 -- default: plain clicks never move it; SHIFT-left-click drags it.
--- SHIFT-right-click hides or unhides it. Plain left-click opens the
+-- SHIFT-right-click hides it; /igold unhides. Plain left-click opens the
 -- What's New / About panel. Position, hidden state and the moved
 -- flag live in the DB's account-wide `ui` table. NO auto-hide, ever:
 -- the bar appears on first install in the centre of the screen with
@@ -719,6 +719,7 @@ end
 -- and every open lands on What's New.
 -- ---------------------------------------------------------------------------
 IGOLD.WHATS_NEW = {
+    { "0.3.6", "Wording fix: every surface now says /igold unhides the bar." },
     { "0.3.5", "Tooltip fix: it now says /igold unhides the bar." },
     { "0.3.4", "The panel wears the family dress now — banner plate, ghosted Ideal seal, Cinzel title — and grows to fit its text instead of running over the bottom. New: /igold reset re-centres the gold bar, and a saved position that no longer checks out is set aside, not trusted. The new art and font files need one full game restart to show." },
     { "0.3.3", "Fixed: IGOLD now really does appear under the new \"Ideal\" heading in Titan Panel's plugin menu — 0.3.2 wrote the heading to a list Titan doesn't read." },
@@ -734,9 +735,9 @@ function IGOLD.WhatsNewText()
     for _, e in ipairs(IGOLD.WHATS_NEW) do
         parts[#parts + 1] = "|cffffd200" .. e[1] .. "|r  " .. e[2]
     end
-    parts[#parts + 1] = "|cffffd200Controls:|r\n" ..
-        "Shift-left-click the gold bar to drag it. Shift-right-click it to hide or unhide it. " ..
-        "Left-click the bar — or the Titan Panel button — opens this panel, and /igold hides or unhides the bar too."
+    parts[#parts + 1] = "|cffffd200Controls:|r " ..
+        "Shift-left-click drags the bar. Shift-right-click hides it; /igold hides or unhides it. " ..
+        "Left-click opens this panel."
     return table.concat(parts, "\n\n")
 end
 
@@ -747,7 +748,7 @@ function IGOLD.AboutText()
         "An Ideal addon by Thaxtin.\n\n" ..
         "Questions or bugs: leave a comment on this addon's CurseForge page.\n\n" ..
         "|cffffd200Notes:|r\n" ..
-        "The standalone bar and the Titan Panel button show the same numbers and the same tooltip, and left-clicking either one opens this panel. Shift-left-click drags the bar; shift-right-click hides or unhides it; /igold hides or unhides it too.\n\n" ..
+        "The standalone bar and the Titan Panel button show the same numbers and the same tooltip, and left-clicking either one opens this panel. Shift-left-click drags the bar; shift-right-click hides it; /igold hides or unhides it.\n\n" ..
         "What changed in each build: see the What's New tab."
 end
 
