@@ -1,5 +1,14 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 0.3.14 — 2026-12-19
+
+- The panel clicks toggle: the bar, the minimap coin and the Titan
+  button now close the panel as well as open it — the same click
+  map on both buttons, as the rest of the family runs.
+- The scrollbars' range is computed from the page's own heights
+  instead of the client's scroll bookkeeping, which read empty at
+  every moment that mattered — the bar now shows from first open.
+
 ## 0.3.13 — 2026-12-19
 
 The panel and minimap round, all from live use:

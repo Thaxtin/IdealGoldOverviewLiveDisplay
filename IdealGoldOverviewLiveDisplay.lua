@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.3.13" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.3.14" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -679,7 +679,7 @@ function IGOLD.CreateMinimapButton()
     end)
     btn:SetScript("OnClick", function(_, button)
         if button == "LeftButton" then
-            IGOLD.ShowPanel()
+            IGOLD.TogglePanel()
         elseif button == "RightButton" then
             IGOLD.ToggleAnchorNoted()
         end
@@ -687,7 +687,7 @@ function IGOLD.CreateMinimapButton()
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         IGOLD.BuildTooltip(GameTooltip, false)
-        GameTooltip:AddLine("Left click: open the Ideal Gold Overview, Live Display panel", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("Left click: open or close the Ideal Gold Overview, Live Display panel", 0.7, 0.7, 0.7)
         GameTooltip:AddLine("Left click and hold to drag", 0.7, 0.7, 0.7)
         GameTooltip:AddLine("Right click to hide or unhide the gold bar", 0.7, 0.7, 0.7)
         GameTooltip:Show()
@@ -803,7 +803,7 @@ function IGOLD.CreateAnchor()
             return
         end
         if ShiftDown() then return end
-        IGOLD.ShowPanel()
+        IGOLD.TogglePanel()
     end)
     bar:SetScript("OnEnter", function(self)
         local tooltip = GameTooltip
@@ -836,7 +836,7 @@ end
 -- entry. At publish the page takes the post-publish form (the
 -- Published line, entries above it, the five-version cap).
 IGOLD.WHATS_NEW = {
-    { "0.3.13", "The panel is bigger — the family size. The minimap coin is simpler: left click opens this panel, left click and hold drags it, right click hides or unhides the gold bar, and the coin's own hide is the tick at the top of this panel. The About page's scrollbar shows from the moment the page opens." },
+    { "0.3.14", "The panel is bigger — the family size. The minimap coin is simpler: left click opens or closes this panel, left click and hold drags it, right click hides or unhides the gold bar, and the coin's own hide is the tick at the top of this panel. The About page's scrollbar shows from the moment the page opens." },
 }
 
 function IGOLD.WhatsNewText()
@@ -1082,7 +1082,7 @@ function IGOLD.CreatePanel()
         newsSyncing = false
     end
     local function stepNews(delta)
-        local range = newsScroll:GetVerticalScrollRange() or 0
+        local range = NewsRange()
         local new = (newsScroll:GetVerticalScroll() or 0) - (delta or 0) * 24
         if new < 0 then new = 0 end
         if new > range then new = range end
@@ -1098,8 +1098,23 @@ function IGOLD.CreatePanel()
         if newsSyncing then return end
         newsScroll:SetVerticalScroll(value)
     end)
+    -- The range is COMPUTED from the two heights this code owns
+    -- (v0.3.14): the client's GetVerticalScrollRange read empty
+    -- at every moment that mattered live — first open, tab
+    -- switch, the frame after — and only turned real once the
+    -- page had actually scrolled, which is why the bar kept
+    -- arriving late. The child's height is set by hand above;
+    -- the frame's height is anchor geometry. Neither needs the
+    -- client's scroll bookkeeping.
+    local function NewsRange()
+        local childH = newsChild and newsChild:GetHeight() or 0
+        local frameH = newsScroll and newsScroll:GetHeight() or 0
+        local r = childH - frameH
+        if r < 0 then r = 0 end
+        return r
+    end
     local function UpdateNewsBar()
-        local range = newsScroll:GetVerticalScrollRange() or 0
+        local range = NewsRange()
         newsBar:SetMinMaxValues(0, range)
         local v = newsScroll:GetVerticalScroll() or 0
         if v > range then
@@ -1200,6 +1215,17 @@ function IGOLD.CreatePanel()
     bar:EnableMouseWheel(true)
     about.bar = bar
     local UpdateAboutBar -- forward: the wheel handler below calls it
+    -- The range is COMPUTED from the two heights this code owns
+    -- (v0.3.14) — see the What's New note: the client's
+    -- GetVerticalScrollRange read empty at every moment that
+    -- mattered live and only turned real after a first scroll.
+    local function AboutRange()
+        local childH = scrollChild and scrollChild:GetHeight() or 0
+        local frameH = scroll and scroll:GetHeight() or 0
+        local r = childH - frameH
+        if r < 0 then r = 0 end
+        return r
+    end
 
     local barSyncing = false
     local function syncBarToScroll()
@@ -1208,7 +1234,7 @@ function IGOLD.CreatePanel()
         barSyncing = false
     end
     local function stepAbout(delta)
-        local range = scroll:GetVerticalScrollRange() or 0
+        local range = AboutRange()
         local new = (scroll:GetVerticalScroll() or 0) - (delta or 0) * 24
         if new < 0 then new = 0 end
         if new > range then new = range end
@@ -1227,7 +1253,7 @@ function IGOLD.CreatePanel()
     -- The bar's range and visibility follow the scroll range: it
     -- hides itself when the content fits whole (SOP §8).
     UpdateAboutBar = function()
-        local range = scroll:GetVerticalScrollRange() or 0
+        local range = AboutRange()
         bar:SetMinMaxValues(0, range)
         local v = scroll:GetVerticalScroll() or 0
         if v > range then
@@ -1410,6 +1436,19 @@ end
 -- Every open lands on What's New (the family default), with the
 -- About scroll reset to its top (SOP §9) so the page always opens
 -- at its own name, whenever it is next visited.
+-- The panel toggle (v0.3.14, Thaxtin's direction, family
+-- consistency): every surface that opens the panel — the bar,
+-- the coin, the Titan button, /igold button — also closes it.
+-- IGOLD's buttons run the same click map as the rest of the
+-- family; an open-only click was the odd one out.
+function IGOLD.TogglePanel()
+    if IGOLD.panel and IGOLD.panel:IsShown() then
+        IGOLD.panel:Hide()
+    else
+        IGOLD.ShowPanel()
+    end
+end
+
 function IGOLD.ShowPanel()
     local panel = IGOLD.CreatePanel()
     panel.ShowView("news")
@@ -1486,7 +1525,7 @@ if type(SlashCmdList) == "table" then
             -- Not a toggle (v1.0.2): hiding and unhiding happen
             -- at the panel tick only (the family rule). The
             -- command opens the panel, where the tick is.
-            IGOLD.ShowPanel()
+            IGOLD.TogglePanel()
         else
             IGOLD.ToggleAnchorNoted()
         end
