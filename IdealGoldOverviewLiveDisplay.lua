@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.0.3" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.0.4" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -1093,7 +1093,10 @@ function IGOLD.CreatePanel()
         newsScroll:SetVerticalScroll(new)
         syncNewsBar()
     end
-    newsScroll:SetScript("OnMouseWheel", function(_, delta) stepNews(delta) end)
+    newsScroll:SetScript("OnMouseWheel", function(_, delta)
+        stepNews(delta)
+        UpdateNewsBar()
+    end)
     newsBar:SetScript("OnMouseWheel", function(_, delta) stepNews(delta) end)
     newsBar:SetScript("OnValueChanged", function(_, value)
         if newsSyncing then return end
@@ -1113,6 +1116,21 @@ function IGOLD.CreatePanel()
         newsBar:SetShown(range > 0)
     end
     whatsNew.updateBar = UpdateNewsBar
+    -- Deferred refresh (v1.0.4): a scroll range read in the same
+    -- instant its page is shown can come back empty in the
+    -- client, leaving the bar hidden until some later refresh
+    -- happens to land. Arming schedules one refresh for the
+    -- scroll frame's next OnUpdate — a frame later, when the
+    -- geometry is real — and stepping the wheel refreshes too,
+    -- so the bar can never stay wrongly hidden while scrolling.
+    local newsBarPending = false
+    whatsNew.armBarRefresh = function() newsBarPending = true end
+    newsScroll:SetScript("OnUpdate", function()
+        if newsBarPending then
+            newsBarPending = false
+            UpdateNewsBar()
+        end
+    end)
     local function ResetNewsScroll()
         newsScroll:SetVerticalScroll(0)
         newsSyncing = true
@@ -1185,6 +1203,7 @@ function IGOLD.CreatePanel()
     bar:SetThumbTexture(thumb)
     bar:EnableMouseWheel(true)
     about.bar = bar
+    local UpdateAboutBar -- forward: the wheel handler below calls it
 
     local barSyncing = false
     local function syncBarToScroll()
@@ -1200,7 +1219,10 @@ function IGOLD.CreatePanel()
         scroll:SetVerticalScroll(new)
         syncBarToScroll()
     end
-    scroll:SetScript("OnMouseWheel", function(_, delta) stepAbout(delta) end)
+    scroll:SetScript("OnMouseWheel", function(_, delta)
+        stepAbout(delta)
+        UpdateAboutBar()
+    end)
     bar:SetScript("OnMouseWheel", function(_, delta) stepAbout(delta) end)
     bar:SetScript("OnValueChanged", function(_, value)
         if barSyncing then return end
@@ -1208,7 +1230,7 @@ function IGOLD.CreatePanel()
     end)
     -- The bar's range and visibility follow the scroll range: it
     -- hides itself when the content fits whole (SOP §8).
-    local function UpdateAboutBar()
+    UpdateAboutBar = function()
         local range = scroll:GetVerticalScrollRange() or 0
         bar:SetMinMaxValues(0, range)
         local v = scroll:GetVerticalScroll() or 0
@@ -1222,6 +1244,18 @@ function IGOLD.CreatePanel()
         bar:SetShown(range > 0)
     end
     about.updateBar = UpdateAboutBar
+    -- Deferred refresh (v1.0.4): see the What's New note — one
+    -- refresh a frame after the page is shown, plus a refresh on
+    -- every wheel step, so the bar appears on first open and can
+    -- never stay hidden while the page scrolls.
+    local aboutBarPending = false
+    about.armBarRefresh = function() aboutBarPending = true end
+    scroll:SetScript("OnUpdate", function()
+        if aboutBarPending then
+            aboutBarPending = false
+            UpdateAboutBar()
+        end
+    end)
     local function ResetAboutScroll()
         scroll:SetVerticalScroll(0)
         barSyncing = true
@@ -1342,8 +1376,10 @@ function IGOLD.CreatePanel()
         -- appears (Thaxtin's live catch on the About, 2026-12-19).
         if news then
             if whatsNew.updateBar then whatsNew.updateBar() end
+            if whatsNew.armBarRefresh then whatsNew.armBarRefresh() end
         else
             if about.updateBar then about.updateBar() end
+            if about.armBarRefresh then about.armBarRefresh() end
         end
         panel.view = which
     end
@@ -1394,6 +1430,12 @@ function IGOLD.ShowPanel()
         panel.about.updateBar()
     end
     if panel.refreshTick then panel.refreshTick() end
+    if panel.whatsNew and panel.whatsNew.armBarRefresh then
+        panel.whatsNew.armBarRefresh()
+    end
+    if panel.about and panel.about.armBarRefresh then
+        panel.about.armBarRefresh()
+    end
     panel:Show()
 end
 

@@ -1,5 +1,13 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 1.0.4 — 2026-12-19
+
+- The About (and What's New) scrollbar now appears on first open:
+  its range is re-read a frame after the page shows, and again on
+  every mouse-wheel step, instead of only at the instant of the
+  switch — the instant read could come back empty and leave the
+  bar hidden for the whole session.
+
 ## 1.0.3 — 2026-12-19
 
 - The minimap button's tooltip lists its clicks in order: the two
