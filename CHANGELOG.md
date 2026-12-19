@@ -1,5 +1,11 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 1.0.2 — 2026-12-19
+
+- `/igold button` no longer toggles the minimap button — hiding and
+  unhiding happen at the panel's tick only. The command now opens the
+  panel, where the tick is.
+
 ## 1.0.1 — 2026-12-19
 
 Simplified on the publisher's live pass, the same day:
