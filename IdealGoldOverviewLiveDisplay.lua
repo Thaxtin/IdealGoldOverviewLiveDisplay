@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.0.5" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.3.13" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -832,22 +832,18 @@ end
 -- Built lazily on first click — never at login — and every open
 -- lands on What's New.
 -- ---------------------------------------------------------------------------
--- The What's New page starts at publish (SOP §11): one line,
--- "Published <date>", and it grows from there — post-publish
--- entries land above the Published line, which anchors the
--- bottom, and the page caps at the last five versions. The
--- pre-publish build history lives in the repo changelog, never
--- on this page.
+-- What's New entries (pre-publish form): the current workshop
+-- entry. At publish the page takes the post-publish form (the
+-- Published line, entries above it, the five-version cap).
 IGOLD.WHATS_NEW = {
+    { "0.3.13", "The panel is bigger — the family size. The minimap coin is simpler: left click opens this panel, left click and hold drags it, right click hides or unhides the gold bar, and the coin's own hide is the tick at the top of this panel. The About page's scrollbar shows from the moment the page opens." },
 }
-IGOLD.PUBLISHED_LINE = "Published December 19, 2026"
 
 function IGOLD.WhatsNewText()
     local parts = {}
     for _, e in ipairs(IGOLD.WHATS_NEW) do
         parts[#parts + 1] = "|cffffd200" .. e[1] .. "|r  " .. e[2]
     end
-    parts[#parts + 1] = IGOLD.PUBLISHED_LINE
     return table.concat(parts, "\n\n")
 end
 

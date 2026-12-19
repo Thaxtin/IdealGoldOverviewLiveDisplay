@@ -1,49 +1,19 @@
 # Ideal Gold Overview, Live Display — Changelog
 
-## 1.0.5 — 2026-12-19
+## 0.3.13 — 2026-12-19
 
-- The panel grows to the family size floor: 560 wide, and at least
-  450 tall (it opened at 470×320). Text re-measures to the wider
-  pages; the title's fit width and the panel tick move with it.
+The panel and minimap round, all from live use:
 
-## 1.0.4 — 2026-12-19
-
-- The About (and What's New) scrollbar now appears on first open:
-  its range is re-read a frame after the page shows, and again on
-  every mouse-wheel step, instead of only at the instant of the
-  switch — the instant read could come back empty and leave the
-  bar hidden for the whole session.
-
-## 1.0.3 — 2026-12-19
-
-- The minimap button's tooltip lists its clicks in order: the two
-  left-click lines together, then the right-click line.
-
-## 1.0.2 — 2026-12-19
-
-- `/igold button` no longer toggles the minimap button — hiding and
-  unhiding happen at the panel's tick only. The command now opens the
-  panel, where the tick is.
-
-## 1.0.1 — 2026-12-19
-
-Simplified on the publisher's live pass, the same day:
-
-- The minimap button's right-click menu is gone. The coin now works the
-  way the Titan button does: left click opens the panel, left click and
-  hold drags the coin, right click hides or unhides the gold bar.
-- The button's hide option is now a "Minimap button" tick in the panel
-  (ticked = shown); `/igold button` still works too. A click can no
-  longer hide the coin itself.
-- The About page's scrollbar now appears when the About tab is opened
-  (it was sized while the page was hidden and never showed).
-
-## 1.0.0 — 2026-12-19
-
-First public release. The gold bar and its tooltip (today, starting gold,
-yesterday, the rolling week and month, the session, every character),
-the Titan Panel button, the panel (What's New and About), and the
-minimap coin — with the family's panel standards throughout.
+- The panel grows to the family size floor: 560 wide, at least 450
+  tall (it opened at 470×320).
+- The minimap coin is simplified: left click opens the panel, left
+  click and hold drags it, right click hides or unhides the gold
+  bar. Its right-click menu is gone, and its hide option is a
+  "Minimap button" tick in the panel — the tick is the only hide.
+- The About page's scrollbar shows from the moment the page opens
+  and stays while the page is up.
+- The coin's tooltip lists its clicks in order (the two left-click
+  lines together, then the right-click line).
 
 ## 0.3.12 — 2026-12-19
 - New: a minimap button — a gold coin on the minimap's ring. Left-click it to hide or unhide the gold bar; right-click and hold to drag it around the ring (where you leave it is where it stays). Its tooltip shows the same gold breakdown as the bar, plus its own controls. To hide the button itself: /igold button (the same command brings it back). Thaxtin's direction — it reverses the addon's original no-minimap-button call; players expect a minimap button.
