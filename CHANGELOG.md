@@ -1,5 +1,8 @@
 # Ideal Gold Overview, Live Display — Changelog
 
+## 0.3.8 — 2026-12-19
+- Fixed (HQ gate catch on 0.3.7): the panel's ghosted watermark carried the black-and-white mark, which is Lab-only — player-facing surfaces carry the coloured family seal. The watermark now uses the coloured IdealSeal that already ships with the addon, and the unused mark file no longer ships.
+
 ## 0.3.7 — 2026-12-19
 - Simpler controls (Thaxtin's call): the gold bar's own shift-right-click hide is gone — /igold hides or unhides the bar, and a chat line at login says so. The Titan button keeps its shift-right-click toggle, and its tooltip now states it.
 

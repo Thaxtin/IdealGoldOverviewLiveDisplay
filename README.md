@@ -1,6 +1,6 @@
 # Ideal Gold Overview, Live Display
 
-**Status: v0.3.7 — current build; simpler controls: /igold hides or unhides the bar — the bar's own shift-right-click hide is gone, and the Titan button's tooltip now names its toggle. Awaiting HQ gate + live test.**
+**Status: v0.3.8 — current build; panel watermark corrected to the coloured family seal (HQ gate catch on 0.3.7). Awaiting HQ gate + live test.**
 
 A featherweight gold tracker for World of Warcraft Forever. It shows your current character's gold — on its own small bar, on Titan Panel, or both — coloured by whether you're up or down on the day, with a tooltip that breaks down today, yesterday, the week, the month, and every character's balance.
 

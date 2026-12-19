@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "0.3.7" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "0.3.8" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -723,16 +723,17 @@ end
 -- and every open lands on What's New.
 -- ---------------------------------------------------------------------------
 IGOLD.WHATS_NEW = {
+    { "0.3.8", "Panel watermark now uses the coloured family seal." },
     { "0.3.7", "Simpler controls: /igold hides or unhides the bar." },
     { "0.3.6", "Wording fix: every surface now says /igold unhides the bar." },
     { "0.3.5", "Tooltip fix: it now says /igold unhides the bar." },
-    { "0.3.4", "The panel wears the family dress now — banner plate, ghosted Ideal seal, Cinzel title — and grows to fit its text. New: /igold reset re-centres the gold bar, and a saved position that no longer checks out is set aside, not trusted. New art and font need one full game restart to show." },
+    { "0.3.4", "The panel wears the family dress — banner plate, ghosted Ideal seal, Cinzel title — and grows to fit its text. New: /igold reset re-centres the bar; a bad saved position is set aside. New art and font need a full game restart to show." },
     { "0.3.3", "Fixed: IGOLD now appears under the new \"Ideal\" heading in Titan Panel's plugin menu — 0.3.2 wrote it to a list Titan doesn't read." },
     { "0.3.2", "If you run Titan Panel, IGOLD now sits under a new \"Ideal\" heading in Titan's plugin menu, alongside the other Ideal addons." },
     { "0.3.1", "Fixed the login error on clients without Titan Panel — the bar and panel now create their backgrounds the way this client requires." },
     { "0.3.0", "IGOLD stands on its own: a small gold bar you can put anywhere on screen — no Titan Panel needed. Shift-left-click drags it. If you do run Titan Panel, the IGOLD button is still there, showing the same numbers from the same core. Left-click either bar opens this panel." },
     { "0.2.5", "Housekeeping: daily history older than two years is now trimmed at login, so the saved data stays small no matter how long you play." },
-    { "0.2.4", "Quiet self-checks: the addon keeps a small, capped log of odd readings in its saved data — never normal days — so a problem can be spotted after the fact." },
+    { "0.2.4", "Quiet self-checks: a small, capped log of odd readings in saved data — never normal days — so a problem can be spotted later." },
 }
 
 function IGOLD.WhatsNewText()
@@ -777,14 +778,14 @@ function IGOLD.CreatePanel()
     -- The family surface (v0.3.4, adopted from IDLE/IRS's shipped
     -- panel): the Ideal seal ghosted behind the text, the drawn
     -- banner plate behind the title, and the title in Cinzel. The
-    -- art files (IdealMark.tga, IdealBanner.tga, CinzelBold.ttf)
+    -- art files (IdealSeal.tga, IdealBanner.tga, CinzelBold.ttf)
     -- are byte-for-byte the siblings' files; being new files, they
     -- need one full game restart before the client will show them.
     local watermark = panel:CreateTexture(nil, "ARTWORK")
     watermark:SetDrawLayer("ARTWORK", 7)
     watermark:SetSize(300, 300)
     watermark:SetPoint("CENTER", panel, "CENTER", 0, -20)
-    watermark:SetTexture("Interface\\AddOns\\IdealGoldOverviewLiveDisplay\\IdealMark")
+    watermark:SetTexture("Interface\\AddOns\\IdealGoldOverviewLiveDisplay\\IdealSeal")
     watermark:SetVertexColor(1, 0.82, 0.35)
     watermark:SetAlpha(0.14)
     panel.watermark = watermark
