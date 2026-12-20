@@ -7,7 +7,7 @@
 ## IconTexture: Interface\AddOns\IdealGoldOverviewLiveDisplay\IdealSeal
 ## SavedVariables: IdealGoldOverviewLiveDisplayDB
 ## X-Curse-Project-ID: 1888165
-## X-Wago-ID:
+## X-Wago-ID: O67xqPK3
 
 embeds.xml
 IdealGoldOverviewLiveDisplay.lua
