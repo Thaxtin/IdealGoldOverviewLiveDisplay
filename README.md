@@ -1,6 +1,6 @@
 # Ideal Gold Overview, Live Display
 
-**Status:** 1.0.0 — first release, live-tested on WoW Forever.
+**Status:** 1.0.1 — surname fix; WoWInterface uploads wired for future releases.
 
 Author: Thaxtin, author of the Ideal addon family. MIT License — Copyright (c) 2026 Thaxtin (see `LICENSE`).
 

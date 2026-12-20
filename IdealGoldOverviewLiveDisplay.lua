@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.0.0" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.0.1" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -286,17 +286,31 @@ function IGOLD.UI()
     return IGOLD.db.ui
 end
 
--- Character key: the GUID the game can't rename. UnitName is the
--- fallback if a GUID is ever nil. NEVER the realm string.
+-- On Forever, UnitName returns the surname as its SECOND value; a
+-- single-value read silently drops it (family check, 2026-12-19).
+-- Every name read goes through this helper so the stored and shown
+-- name is the full name.
+function IGOLD.FullName()
+    if type(UnitName) ~= "function" then return nil end
+    local name, surname = UnitName("player")
+    name = IGOLD.PlainValue(name, "UnitName")
+    if type(name) ~= "string" or name == "" then return nil end
+    surname = IGOLD.PlainValue(surname, "UnitName surname")
+    if type(surname) == "string" and surname ~= "" then
+        name = name .. " " .. surname
+    end
+    return name
+end
+
+-- Character key: the GUID the game can't rename. The full name is
+-- the fallback if a GUID is ever nil. NEVER the realm string.
 function IGOLD.GetCharKey()
     if type(UnitGUID) == "function" then
         local guid = IGOLD.PlainValue(UnitGUID("player"), "UnitGUID")
         if guid and guid ~= "" then return guid end
     end
-    if type(UnitName) == "function" then
-        local name = UnitName("player")
-        if name and name ~= "" then return name end
-    end
+    local name = IGOLD.FullName()
+    if name then return name end
     return "unknown"
 end
 
@@ -307,7 +321,7 @@ function IGOLD.GetRecord(create)
     if not record then
         if not create then return nil, key end
         record = {
-            name = (type(UnitName) == "function" and UnitName("player")) or key,
+            name = IGOLD.FullName() or key,
             lastBalance = (type(GetMoney) == "function" and IGOLD.PlainValue(GetMoney(), "GetMoney")) or 0,
             dayStart = {},
             daily = {},
@@ -317,8 +331,8 @@ function IGOLD.GetRecord(create)
     -- Fill any missing fields on records written by an older build.
     if type(record.dayStart) ~= "table" then record.dayStart = {} end
     if type(record.daily) ~= "table" then record.daily = {} end
-    if record.name == nil and type(UnitName) == "function" then
-        record.name = UnitName("player")
+    if record.name == nil then
+        record.name = IGOLD.FullName()
     end
     return record, key
 end
@@ -838,6 +852,7 @@ end
 -- the page caps at the last five versions. The pre-publish
 -- build history lives in git, never on this page.
 IGOLD.WHATS_NEW = {
+    { "1.0.1", "A character with a surname now shows their full name in the tooltip's character list." },
 }
 IGOLD.PUBLISHED_LINE = "Published December 19, 2026"
 
