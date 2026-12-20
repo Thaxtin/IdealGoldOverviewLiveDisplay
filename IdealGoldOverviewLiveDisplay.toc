@@ -6,7 +6,7 @@
 ## OptionalDeps: Titan
 ## IconTexture: Interface\AddOns\IdealGoldOverviewLiveDisplay\IdealSeal
 ## SavedVariables: IdealGoldOverviewLiveDisplayDB
-## X-Curse-Project-ID:
+## X-Curse-Project-ID: 1888165
 ## X-Wago-ID:
 
 embeds.xml
