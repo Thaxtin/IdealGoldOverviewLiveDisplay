@@ -1,0 +1,7 @@
+package-as: IdealGoldOverviewLiveDisplay
+
+enable-nolib-creation: no
+
+ignore:
+  - .github
+  - IdealGoldOverviewLiveDisplay.zip
