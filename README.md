@@ -2,7 +2,7 @@
 
 **Status:** 1.0.2 — current version, for WoW Forever 1.60.1. Live on [CurseForge](https://www.curseforge.com/wow/addons/ideal-gold-overview-live-display) · [Wago](https://addons.wago.io/addons/ideal-gold-overview-live-display) · [WoWInterface](https://www.wowinterface.com/downloads/info27404-IdealGoldOverviewLiveDisplay.html).
 
-Your gold, day by day
+Goblin-grade accounting.
 
 Featherweight, designed specifically for World of Warcraft Forever
 — not a port — and it works out of the box: install it, and it is
