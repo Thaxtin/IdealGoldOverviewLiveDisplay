@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.0.1" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.0.2" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -701,8 +701,8 @@ function IGOLD.CreateMinimapButton()
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         IGOLD.BuildTooltip(GameTooltip, false)
-        GameTooltip:AddLine("Left click: open or close the Ideal Gold Overview, Live Display panel", 0.7, 0.7, 0.7)
-        GameTooltip:AddLine("Left click and hold to drag", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("Left click: toggle panel", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("Left click and hold: drag", 0.7, 0.7, 0.7)
         GameTooltip:AddLine("Right click to hide or unhide the gold bar", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
@@ -852,6 +852,7 @@ end
 -- the page caps at the last five versions. The pre-publish
 -- build history lives in git, never on this page.
 IGOLD.WHATS_NEW = {
+    { "1.0.2", "Tidier About page, shorter button tooltips, and no more login reminder in chat." },
     { "1.0.1", "A character with a surname now shows their full name in the tooltip's character list." },
 }
 IGOLD.PUBLISHED_LINE = "Published December 19, 2026"
@@ -882,41 +883,44 @@ function IGOLD.FitTitle(fs)
     return size
 end
 
--- The About page as BLOCKS (v0.3.10, SOP §9): the family master's
--- content in its master's order, one entry per block — CreatePanel
--- lays them out as separate wrapped FontStrings inside the scroll
--- child, each offset by the previous block's measured height plus
--- a real gap (IRS's spacing pattern), never packed line to line.
--- The family section is PUBLISHED-ONLY (Thaxtin's 2026-12-19
--- ruling, superseding the eight-entry form of v0.3.9): IRS and
--- IDLE, canonical lines verbatim from the master, each entry's
--- name in landmark gold and its description in body cream. No
--- data-verified line — IGOLD's numbers are the player's own.
+-- The About page as BLOCKS (SOP §9, settled shape 2026-12-21):
+-- nothing on the page describes the addon itself — heading,
+-- author, the open line, the merged pointer with this addon's
+-- CurseForge address copyable under it, licence, the family
+-- section (PUBLISHED-ONLY, canonical lines verbatim from SOP
+-- §9, names in landmark gold) with the author page address
+-- copyable under its heading, and the What's New pointer at
+-- the foot. Copyable blocks render as EditBoxes (click
+-- highlights for copy; the client cannot open browser links)
+-- in the fact-line pale gold. No data-verified line — IGOLD's
+-- numbers are the player's own.
 function IGOLD.AboutBlocks()
     return {
         { key = "heading", font = "GameFontNormalLarge",
           text = "|cffffd200" .. IGOLD.NAME .. " " .. DisplayVersion() .. "|r" },
         { key = "author",
-          text = "Author: Thaxtin" },
-        { key = "description",
-          text = "Your gold, day by day: today's net, yesterday, this week and this month, every character's balance and the all-characters total. The numbers come from date-keyed daily buckets, so they survive /reload and relogs — daily, not session." },
+          text = "Thaxtin, author of the Ideal addons" },
+        { key = "open",
+          text = "Open with /igold button, the minimap coin button, or the Titan Panel button." },
+        { key = "pointer",
+          text = "For full instructions, questions, or to report a problem, see this addon's page on CurseForge:" },
+        { key = "cfAddress", copyable = true,
+          text = "https://www.curseforge.com/wow/addons/ideal-gold-overview-live-display" },
         { key = "license",
           text = "MIT License — Copyright (c) 2026 Thaxtin" },
-        { key = "help",
-          text = "Questions or bugs: leave a comment on this addon's CurseForge page." },
         { key = "familyHeading",
           text = "|cffffd200Other Ideal addons:|r" },
+        { key = "authorAddress", copyable = true,
+          text = "https://www.curseforge.com/members/IdealThaxtin" },
         { key = "irs",
-          text = "|cffffd200Ideal Reminder System (IRS)|r — Lightweight buff, weapon-enchant and item reminders for WoW Forever. Auto class presets, party Soulstone tracking, and click-to-add custom reminders — no IDs to type." },
+          text = "|cffffd200Ideal Reminder System (IRS)|r — Buff, weapon-enchant and item reminders for WoW Forever. Auto class presets, party Soulstone tracking, and click-to-add custom reminders — no IDs to type." },
         { key = "idle",
           text = "|cffffd200Ideal Dungeon Level Explorer (IDLE)|r — dungeon timing at a glance: the level you can pick up ALL of a dungeon's quests, and the level you can realistically complete them all. Opens from its minimap button (the Dungeon Finder eye)." },
         { key = "imob",
           text = "|cffffd200Ideal Monster Observation Bank (IMOB)|r — Quietly learns the truth about WoW Forever mobs — what they cast, what they drop, and whether they run — from real fights, and banks it for your tooltips." },
         { key = "iopen",
           text = "|cffffd200Ideal One-Click Purveyor, Evaluator & Net (IOPEN)|r — Shows whether the profession items in your bags are worth more disenchanted or sold — labelled prices on every bag tooltip, and one click to process them." },
-        { key = "notes",
-          text = "|cffffd200Notes:|r The standalone bar and the Titan Panel button show the same numbers and the same tooltip, and left-clicking either one opens this panel. Shift-left-click drags the bar; /igold hides or unhides it." },
-        { key = "pointer",
+        { key = "whatsNewPointer",
           text = "What changed in each build: see the What's New tab." },
     }
 end
@@ -1047,7 +1051,7 @@ function IGOLD.CreatePanel()
     -- anyone running the addon).
     local subtitle = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     subtitle:SetPoint("TOP", title, "BOTTOM", 0, -2)
-    subtitle:SetText("Your gold, day by day")
+    subtitle:SetText("Saved day by day, per character")
     subtitle:SetTextColor(1, 0.87, 0.60)
     panel.subtitle = subtitle
 
@@ -1197,14 +1201,39 @@ function IGOLD.CreatePanel()
     local blocks = {}
     local blockY = 6
     for _, spec in ipairs(IGOLD.AboutBlocks()) do
-        local fs = scrollChild:CreateFontString(nil, "OVERLAY",
-            spec.font or "GameFontNormal")
-        fs:SetWidth(ABOUT_W)
-        fs:SetJustifyH("LEFT")
-        fs:SetTextColor(0.92, 0.90, 0.84)
-        fs:SetText(spec.text)
+        local fs, h
+        if spec.copyable then
+            -- A copyable address (SOP §9): an EditBox wearing the
+            -- fact-line pale gold; a click focuses and highlights
+            -- the whole address for copying.
+            fs = CreateFrame("EditBox", nil, scrollChild)
+            fs:SetSize(ABOUT_W, 18)
+            fs:SetFontObject("GameFontNormal")
+            fs:SetTextColor(1, 0.87, 0.60)
+            fs:SetAutoFocus(false)
+            fs:SetText(spec.text)
+            fs:SetCursorPosition(0)
+            fs:SetScript("OnMouseDown", function(self)
+                self:SetFocus()
+                self:HighlightText()
+            end)
+            fs:SetScript("OnEditFocusLost", function(self)
+                self:HighlightText(0, 0)
+            end)
+            fs:SetScript("OnEscapePressed", function(self)
+                self:ClearFocus()
+            end)
+            h = 18
+        else
+            fs = scrollChild:CreateFontString(nil, "OVERLAY",
+                spec.font or "GameFontNormal")
+            fs:SetWidth(ABOUT_W)
+            fs:SetJustifyH("LEFT")
+            fs:SetTextColor(0.92, 0.90, 0.84)
+            fs:SetText(spec.text)
+            h = fs:GetStringHeight() or 0
+        end
         fs:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 0, -blockY)
-        local h = fs:GetStringHeight() or 0
         blocks[#blocks + 1] =
             { key = spec.key, fs = fs, top = blockY, height = h }
         blockY = blockY + h + 10
@@ -1397,6 +1426,7 @@ function IGOLD.CreatePanel()
     panel.minimapTick = tick
     panel.refreshTick = RefreshTick
     RefreshTick()
+
     panel.whatsNewTab = whatsNewTab
     panel.aboutTab = aboutTab
 
@@ -1513,10 +1543,9 @@ function IGOLD.OnLogin()
     -- with no Titan it registers nothing and the bar stands alone.
     if IGOLD.RegisterTitanFeed then IGOLD.RegisterTitanFeed() end
     IGOLD.UpdateText()
-    -- The load note (v0.3.7): one line at every login naming the
-    -- toggle, so the way back is stated where every player sees it —
-    -- not only on surfaces that can vanish.
-    IGOLD.Print("Type /igold to hide or unhide the gold bar.")
+    -- Nothing prints at login (Thaxtin's ruling, 2026-12-21):
+    -- general chat chatter is deleted, not gated — the v0.3.7
+    -- load note is gone.
 end
 
 -- ---------------------------------------------------------------------------
