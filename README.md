@@ -2,6 +2,8 @@
 
 **Status:** 1.0.0 — first release, live-tested on WoW Forever.
 
+Goblin-grade accounting.
+
 Author: Thaxtin, author of the Ideal addon family. MIT License — Copyright (c) 2026 Thaxtin (see `LICENSE`).
 
 A featherweight gold tracker for World of Warcraft Forever. It shows your current character's gold — on its own small bar, on Titan Panel, or both — coloured by whether you're up or down on the day, with a tooltip that breaks down today, yesterday, the week, the month, and every character's balance.
