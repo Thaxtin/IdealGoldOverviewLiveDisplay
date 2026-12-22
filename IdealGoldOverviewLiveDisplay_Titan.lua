@@ -170,7 +170,7 @@ local function TitanTooltip(tooltip)
         -- wording): the left click's destination, then "Options"
         -- for the right click's menu — then this button's own
         -- third gesture as its own line.
-        tooltip:AddLine("Left click: open or close the Ideal Gold Overview, Live Display panel", 0.7, 0.7, 0.7)
+        tooltip:AddLine("Left click: toggle panel", 0.7, 0.7, 0.7)
         tooltip:AddLine("Right click: Options", 0.7, 0.7, 0.7)
         tooltip:AddLine("Shift right click to hide or unhide the gold bar", 0.7, 0.7, 0.7)
     end

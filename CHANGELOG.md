@@ -1,9 +1,12 @@
 # Ideal Gold Overview, Live Display — Changelog
 
-## 1.0.1 — 2026-12-20 — Surname fix
+## 1.0.2
 
-- Fixed: a character with a surname now shows their full name in the tooltip's character list (the game hands the surname back separately, and it was being dropped).
-- Distribution: releases now also upload to WoWInterface.
+- Tidier About page, shorter button tooltips, and no more login reminder in chat.
+
+## 1.0.1
+
+- A character with a surname now shows their full name in the tooltip's character list.
 
 ## 1.0.0 — 2026-12-19 — First public release
 
