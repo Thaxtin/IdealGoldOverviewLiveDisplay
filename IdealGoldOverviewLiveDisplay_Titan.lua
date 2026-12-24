@@ -36,12 +36,16 @@ local function TitanPresent()
 end
 IGOLD.TitanPresent = TitanPresent
 
--- Click dispatch for the Titan button:
---   SHIFT-right-click  toggles the standalone bar (hide / unhide) —
---                      the unhide path for a hidden bar, which cannot
---                      be clicked itself. Never opens Titan's menu.
---   plain left-click   opens the What's New / About panel (core's).
---   plain right-click  Titan's standard plugin menu (below).
+-- Click dispatch for the Titan button (v1.1.0, settled with
+-- Thaxtin 2026-12-22 — the right-click revisit resolved):
+--   plain left-click   toggles the panel (core's).
+--   plain right-click  the options menu (below): IGOLD's three
+--                      frequent ticks inside Titan's standard
+--                      plugin menu.
+--   SHIFT-right-click  nothing — removed in v1.1.0; it toggled
+--                      the bar, and the menu's Show gold bar tick
+--                      does that job now, so the extra gesture
+--                      had no reason to stay.
 --   anything else      nothing.
 --
 -- The right-click menu: Titan Panel leaves LDB plugins to control
@@ -51,12 +55,21 @@ IGOLD.TitanPresent = TitanPresent
 -- resolves to a per-plugin global Prepare function, has nothing to
 -- resolve to for an LDB object and the toggle is dead, as proven
 -- live on v0.2.0). Titan's current scheme is Titan_Menu:
--- AddContextMenu(frame, gen) builds the root menu and appends the
--- standard control vars itself (the label/icon toggles, right-side,
--- Hide — TitanMenu.lua), so the generator adds NOTHING of IGOLD's
--- own; this feed has no menu items of its own. Fallback: the legacy
--- toggle, guarded, for older Titan builds. Guarded throughout: a
--- silent no-op when Titan is absent, and for every other button.
+-- AddContextMenu(frame, gen) builds the root menu (title, divider),
+-- calls gen(frame, root, params), then appends the standard
+-- control vars itself (the label/icon toggles, right-side, Hide —
+-- TitanMenu.lua GenControlVars). Until v1.1.0 the generator added
+-- nothing of IGOLD's own; now it adds the three frequent ticks
+-- (Show gold bar, Characters, Total) as root:CreateCheckbox
+-- entries — the same Blizzard_Menu construction Titan's own
+-- GenCheckbox uses (label, isSelected, setSelected) — writing the
+-- same stores the Settings ticks write, through the core's toggle
+-- functions, so menu, panel and tooltip can never disagree. The
+-- coin's menu carries the same three ticks (mirror standard,
+-- SOP §17); the minimap hide is in neither menu. Fallback: the
+-- legacy toggle, guarded, for older Titan builds. Guarded
+-- throughout: a silent no-op when Titan is absent, and for every
+-- other button.
 --
 -- Before the menu opens, the hover tooltip is hidden (live fix,
 -- v0.2.3): on v0.2.2 the menu opened BEHIND the still-visible hover
@@ -68,11 +81,79 @@ IGOLD.TitanPresent = TitanPresent
 -- native behaviour. The second hide covers non-Titan LDB displays,
 -- which show our OnTooltipShow in the plain GameTooltip. Both hides
 -- are guarded: silent no-ops wherever the frame doesn't exist.
-local function EmptyMenuGenerator() end
+-- The generator Titan_Menu.AddContextMenu calls with
+-- (plugin_frame, root, params): IGOLD's three frequent ticks,
+-- then Titan appends its standard block below them.
+-- S79 (Thaxtin via HQ, 2026-12-24): Titan menu solid black like
+-- every family menu. The LDB feed stays for other broker bars;
+-- on Titan, registry.menuTextFunction routes right click through
+-- Titan's old UIDropDownMenu helper kit (the IDLE/IMOB route),
+-- whose background is the solid dark our own menus wear. The
+-- Blizzard_Menu context route (smoke) is no longer used on Titan.
+local function PrepareTitanMenu()
+    if type(TitanPanelRightClickMenu_AddTitle) == "function" then
+        pcall(TitanPanelRightClickMenu_AddTitle, IGOLD.NAME)
+    end
+    if type(TitanPanelRightClickMenu_AddButton) == "function" then
+        local ticks = {
+            { "Show gold bar", function() return IGOLD.BarShown() end,
+              function() IGOLD.ToggleAnchor() end },
+            { "Characters", function() return IGOLD.TooltipRowShown("characters") end,
+              function() IGOLD.ToggleTooltipRow("characters")
+                  if IGOLD.panel and IGOLD.panel.refreshSettings then
+                      IGOLD.panel.refreshSettings() end end },
+            { "Total", function() return IGOLD.TooltipRowShown("total") end,
+              function() IGOLD.ToggleTooltipRow("total")
+                  if IGOLD.panel and IGOLD.panel.refreshSettings then
+                      IGOLD.panel.refreshSettings() end end },
+        }
+        for _, tick in ipairs(ticks) do
+            local info = {}
+            info.text = tick[1]
+            info.checked = tick[2]()
+            info.func = tick[3]
+            pcall(TitanPanelRightClickMenu_AddButton, info)
+        end
+    end
+    if type(TitanPanelRightClickMenu_AddControlVars) == "function" then
+        pcall(TitanPanelRightClickMenu_AddControlVars, IGOLD.NAME)
+    end
+end
+IGOLD.PrepareTitanMenu = PrepareTitanMenu
+
+local function MenuGenerator(_, root)
+    if not root or type(root.CreateCheckbox) ~= "function" then return end
+    -- Titan-hosted menu keeps Titan's background (scheme defined
+    -- HQ 2026-12-24): host frame, flagged gap, never traded for
+    -- broker compatibility; our own menus stay solid dark.
+    root:CreateCheckbox("Show gold bar",
+        function()
+            local ui = IGOLD.UI()
+            return IGOLD.BarShown()
+        end,
+        function() IGOLD.ToggleAnchor() end)
+    root:CreateCheckbox("Characters",
+        function() return IGOLD.TooltipRowShown("characters") end,
+        function()
+            IGOLD.ToggleTooltipRow("characters")
+            if IGOLD.panel and IGOLD.panel.refreshSettings then
+                IGOLD.panel.refreshSettings()
+            end
+        end)
+    root:CreateCheckbox("Total",
+        function() return IGOLD.TooltipRowShown("total") end,
+        function()
+            IGOLD.ToggleTooltipRow("total")
+            if IGOLD.panel and IGOLD.panel.refreshSettings then
+                IGOLD.panel.refreshSettings()
+            end
+        end)
+end
+IGOLD.TitanMenuGenerator = MenuGenerator
 
 function IGOLD.TitanOnClick(frame, button)
     if button == "RightButton" and IGOLD.ShiftDown() then
-        IGOLD.ToggleAnchor()
+        -- Removed in v1.1.0: shift-right-click does nothing.
         return
     end
     if button == "LeftButton" then
@@ -89,13 +170,15 @@ function IGOLD.TitanOnClick(frame, button)
     if gameTooltip and type(gameTooltip.Hide) == "function" then
         gameTooltip:Hide()
     end
-    local titanMenu = Titan_Menu
-    if type(titanMenu) == "table" and type(titanMenu.AddContextMenu) == "function" then
-        titanMenu.AddContextMenu(frame, EmptyMenuGenerator)
+    local toggle = TitanPanelRightClickMenu_Toggle
+    if TitanPresent() and type(toggle) == "function" then
+        toggle(frame)
         return
     end
-    local toggle = TitanPanelRightClickMenu_Toggle
-    if type(toggle) == "function" then toggle(frame) end
+    -- Other broker bars (S75): no Titan menu route, so the same
+    -- solid-dark options menu the bar and coin open, anchored to
+    -- the broker button itself.
+    if IGOLD.ToggleOptionsMenu then IGOLD.ToggleOptionsMenu(frame) end
 end
 
 -- The "Ideal" category (v0.3.2, the family pilot; v0.3.3 fix): Titan's
@@ -155,31 +238,27 @@ local function EnsureIdealCategory()
     end
 end
 
--- The Titan tooltip: the core's shared rows, plus ONE line of this
--- button's OWN. The Titan button's shift-right-click toggles the
--- standalone bar, and since v0.3.7 its tooltip finally says so. The
--- line lives HERE, not in the core's BuildTooltip: it documents this
--- button's control, and the bar's tooltip carries only the bar's own
--- controls (S27). The button never disappears, so the claim is true
--- on this surface in every state — unlike the bar's own toggle,
--- which v0.3.7 removed for exactly that reason.
+-- The Titan tooltip: the core's shared rows, plus this button's
+-- click lines. The lines live HERE, not in the core's
+-- BuildTooltip: they document this button's controls, and the
+-- bar's tooltip carries only the bar's own controls (S27). Since
+-- v1.1.0 the pair is the whole story — shift-right-click is
+-- gone, and plain right click opens the options menu, exactly
+-- like the coin (mirror standard).
 local function TitanTooltip(tooltip)
     IGOLD.BuildTooltip(tooltip)
     if tooltip and tooltip.AddLine then
-        -- The standard pair (the no-one-click rule, Thaxtin's
-        -- wording): the left click's destination, then "Options"
-        -- for the right click's menu — then this button's own
-        -- third gesture as its own line.
-        tooltip:AddLine("Left click: toggle panel", 0.7, 0.7, 0.7)
-        tooltip:AddLine("Right click: Options", 0.7, 0.7, 0.7)
-        tooltip:AddLine("Shift right click to hide or unhide the gold bar", 0.7, 0.7, 0.7)
+        tooltip:AddLine("|cffb3b3b3Left click: toggle panel|r")
+        tooltip:AddLine("|cffb3b3b3Right click: Options|r")
     end
 end
 
--- Register the LDB feed — only when Titan Panel is present. With no
--- Titan, nothing is registered and the standalone bar stands alone.
+-- Register the LDB feed whenever LibDataBroker is available
+-- (S75, standing rule 2026-12-24): the feed is the broker-bar
+-- surface, and other data broker bars must find IGOLD even with
+-- no Titan installed. Titan-specific dressing (category inserts,
+-- menuText rewrite) stays guarded on Titan's presence.
 function IGOLD.RegisterTitanFeed()
-    if not TitanPresent() then return end
     if not LibStub then -- LibStub is a callable table, not a function
         IGOLD.LogAnomaly("ldb", "LibStub unavailable; feed not registered")
         return
@@ -191,7 +270,7 @@ function IGOLD.RegisterTitanFeed()
     end
     -- The category inserts land BEFORE the object is registered, so
     -- the heading exists by the time Titan files the plugin under it.
-    EnsureIdealCategory()
+    if TitanPresent() then EnsureIdealCategory() end
     local existing = LDB:GetDataObjectByName(IGOLD.NAME)
     if existing then
         -- Adopt the object (a /reload keeps LDB's registry): rebind
@@ -243,5 +322,7 @@ function IGOLD.TitanEnteringWorld()
     if type(entry) == "table" then
         entry.menuText = IGOLD.NAME
         entry.menuText_NC = IGOLD.NAME
+        entry.menuTextFunction = PrepareTitanMenu
+        entry.menuContextFunction = nil
     end
 end
