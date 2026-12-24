@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.0.2" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.1.0" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -74,38 +74,57 @@ function IGOLD.FormatMoney(copper)
     return sign .. table.concat(parts, " ")
 end
 
--- A net value coloured for the bar and the tooltip: green and signed
--- when positive, red when negative (FormatMoney already carries "-"),
--- plain when zero.
+-- Denomination colours (S71, Thaxtin 2026-12-24): wherever money
+-- shows — bar, Titan feed, tooltip — the numbers start white (or
+-- the net's green/red) and the letters carry their metal: g gold,
+-- s silver, c copper. FormatMoney stays plain for chat and checks.
+local DENOM_COLOUR = { g = "ffffd200", s = "ffc7c7cf", c = "ffe0a060" }
+local function ColouredMoney(copper, base, full)
+    copper = tonumber(copper) or 0
+    local sign = ""
+    if copper < 0 then sign = "-"; copper = -copper end
+    copper = math.floor(copper)
+    local gold = math.floor(copper / 10000)
+    local silver = math.floor((copper % 10000) / 100)
+    local cop = copper % 100
+    local parts = {}
+    local function part(n, letter)
+        parts[#parts + 1] = "|c" .. base .. n .. "|r|c" ..
+            DENOM_COLOUR[letter] .. letter .. "|r"
+    end
+    if gold > 0 or full then part(gold, "g") end
+    if silver > 0 or full then part(silver, "s") end
+    if cop > 0 or #parts == 0 or full then part(cop, "c") end
+    local out = table.concat(parts, " ")
+    if sign ~= "" then out = "|c" .. base .. sign .. "|r" .. out end
+    return out
+end
+function IGOLD.FormatMoneyColoured(copper)
+    return ColouredMoney(copper, "ffffffff")
+end
+
+-- A net value coloured for the tooltip: green sign and numbers when
+-- positive, red when negative, white at zero; letters keep metal.
 function IGOLD.ColourNet(copper)
     copper = tonumber(copper) or 0
     if copper > 0 then
-        return "|cff33ff33+" .. IGOLD.FormatMoney(copper) .. "|r"
+        return "|cff33ff33+|r" .. ColouredMoney(copper, "ff33ff33")
     elseif copper < 0 then
-        return "|cffff3333" .. IGOLD.FormatMoney(copper) .. "|r"
+        return ColouredMoney(copper, "ffff3333")
     end
-    return IGOLD.FormatMoney(0)
+    return ColouredMoney(0, "ffffffff")
 end
 
--- A per-hour rate coloured like a net, with the "/hr" inside the colour.
+-- A per-hour rate coloured like a net, "/hr" in the net colour.
 function IGOLD.ColourPerHour(copper)
     copper = tonumber(copper) or 0
     if copper > 0 then
-        return "|cff33ff33+" .. IGOLD.FormatMoney(copper) .. "/hr|r"
+        return "|cff33ff33+|r" .. ColouredMoney(copper, "ff33ff33") ..
+            "|cff33ff33/hr|r"
     elseif copper < 0 then
-        return "|cffff3333" .. IGOLD.FormatMoney(copper) .. "/hr|r"
+        return ColouredMoney(copper, "ffff3333") .. "|cffff3333/hr|r"
     end
-    return IGOLD.FormatMoney(0) .. "/hr"
-end
-
--- An amount text coloured by a day net: green up, red down, plain at 0.
-local function ColourAmount(amount, net)
-    if net > 0 then
-        return "|cff33ff33" .. amount .. "|r"
-    elseif net < 0 then
-        return "|cffff3333" .. amount .. "|r"
-    end
-    return amount
+    return ColouredMoney(0, "ffffffff") .. "|cffffffff/hr|r"
 end
 
 -- ---------------------------------------------------------------------------
@@ -457,15 +476,13 @@ local function CurrentBalance(record)
     return 0
 end
 
--- The bar text (build two, Thaxtin's call): the current character's
--- TOTAL gold — the balance itself — coloured by today's bucket: green
--- on a plus day, red on a minus day, plain at zero. The bucket stays
--- the only source for the colour's NET; the balance is a reading.
+-- The bar text: the current character's TOTAL gold — the balance
+-- itself — white numbers, metal letters (S71). The day's direction
+-- lives in the tooltip nets, not on the bar.
 function IGOLD.BarText()
     local record = nil
     if IGOLD.db then record = IGOLD.GetRecord(false) end
-    return ColourAmount(IGOLD.FormatMoney(CurrentBalance(record)),
-        IGOLD.TodayNet(record))
+    return IGOLD.FormatMoneyColoured(CurrentBalance(record))
 end
 
 -- The standalone bar's text: the same reading as the feed, with two
@@ -477,13 +494,12 @@ function IGOLD.AnchorText()
     local record = nil
     if IGOLD.db then record = IGOLD.GetRecord(false) end
     local balance = CurrentBalance(record)
-    local amount
+    local text
     if balance == 0 then
-        amount = "0g 0s 0c"
+        text = ColouredMoney(0, "ffffffff", true)
     else
-        amount = IGOLD.FormatMoney(balance)
+        text = IGOLD.FormatMoneyColoured(balance)
     end
-    local text = ColourAmount(amount, IGOLD.TodayNet(record))
     local ui = IGOLD.db and IGOLD.db.ui
     if type(ui) == "table" and not ui.moved then
         text = text .. "  Shift left click to move"
@@ -501,57 +517,136 @@ function IGOLD.UpdateText()
     IGOLD.RefreshAnchor()
 end
 
+-- The tooltip rows the Settings tab can show or hide (v1.1.0,
+-- Thaxtin's direction 2026-12-22), in tooltip order. The tick
+-- labels match the tooltip's own row names; the character block
+-- is ONE tick for the whole list. Every row defaults ON: the
+-- store is ui.tooltipRows[key] = false for a hidden row, and an
+-- absent key — or no table at all — means shown, so existing
+-- SavedVariables need no migration.
+IGOLD.TOOLTIP_ROWS = {
+    { key = "today",        label = "Today" },
+    { key = "startingGold", label = "Starting gold" },
+    { key = "yesterday",    label = "Yesterday" },
+    { key = "week",         label = "This week" },
+    { key = "month",        label = "This month" },
+    { key = "session",      label = "Session" },
+    { key = "perHour",      label = "Per hour" },
+    { key = "characters",   label = "Characters" },
+    { key = "total",        label = "Total" },
+}
+
+function IGOLD.TooltipRowShown(key)
+    local ui = IGOLD.db and IGOLD.db.ui
+    if type(ui) == "table" and type(ui.tooltipRows) == "table" then
+        return ui.tooltipRows[key] ~= false
+    end
+    return true
+end
+
+function IGOLD.ToggleTooltipRow(key)
+    local ui = IGOLD.UI()
+    if not ui then return end
+    if type(ui.tooltipRows) ~= "table" then ui.tooltipRows = {} end
+    if IGOLD.TooltipRowShown(key) then
+        ui.tooltipRows[key] = false
+    else
+        -- Back to the default: clear the key rather than store
+        -- a true, so an all-defaults player saves nothing extra.
+        ui.tooltipRows[key] = nil
+    end
+end
+
 -- The shared tooltip. Header is the mirror-rule form: short name +
 -- version read from the .toc. showControls adds the bar's own two
 -- control lines at the bottom — those belong to the standalone bar
--- ONLY; the Titan tooltip never carries them (they do not apply to
--- Titan's button). The Titan piece adds one line of its OWN there,
--- for its own button's shift-right toggle (v0.3.7).
+-- ONLY; the button tooltips carry their own click lines instead
+-- (the coin's in the core, Titan's in the Titan piece). The header
+-- and the click lines are never tickable; the gold rows between
+-- them follow the Settings ticks (v1.1.0), and a hidden row takes
+-- its separator with it — no orphan blank lines, no dangling
+-- headers. The first-sight footer note always shows: it explains
+-- what "Today" means wherever the rows around it stand.
 function IGOLD.BuildTooltip(tooltip, showControls)
     if not tooltip or not tooltip.AddLine then return end
     local record = IGOLD.GetRecord(false)
-    tooltip:AddLine("IGOLD " .. DisplayVersion())
-    tooltip:AddDoubleLine("Today", IGOLD.ColourNet(IGOLD.TodayNet(record)), 1, 1, 1, 1, 1, 1)
-    local dayStart = 0
-    if record and record.dayStart then
-        dayStart = record.dayStart[IGOLD.TodayKey()] or 0
+    local shown = IGOLD.TooltipRowShown
+    tooltip:AddLine("|cffffd200IGOLD " .. DisplayVersion() .. "|r")
+    local upperShown = 0
+    if shown("today") then
+        upperShown = upperShown + 1
+        tooltip:AddDoubleLine("|cffebe6d6Today|r", IGOLD.ColourNet(IGOLD.TodayNet(record)), 1, 1, 1, 1, 1, 1)
     end
-    tooltip:AddDoubleLine("Starting gold", IGOLD.FormatMoney(dayStart), 1, 1, 1, 1, 1, 1)
-    tooltip:AddDoubleLine("Yesterday", IGOLD.ColourNet(IGOLD.YesterdayNet(record)), 1, 1, 1, 1, 1, 1)
-    tooltip:AddDoubleLine("This week", IGOLD.ColourNet(IGOLD.WeekNet(record)), 1, 1, 1, 1, 1, 1)
-    tooltip:AddDoubleLine("This month", IGOLD.ColourNet(IGOLD.MonthNet(record)), 1, 1, 1, 1, 1, 1)
-    tooltip:AddDoubleLine("Session", IGOLD.ColourNet(IGOLD.SessionNet()), 1, 1, 1, 1, 1, 1)
-    local perHour = IGOLD.PerHourNet()
-    if perHour ~= nil then
-        tooltip:AddDoubleLine("Per hour", IGOLD.ColourPerHour(perHour), 1, 1, 1, 1, 1, 1)
-    end
-    tooltip:AddLine(" ")
-    tooltip:AddLine("Characters (balances are last known):")
-    -- Every character the addon has seen, in name order. Other
-    -- characters' figures are last-known from their last login — only
-    -- the current character's numbers are live.
-    local rows = {}
-    if IGOLD.db then
-        for _, rec in pairs(IGOLD.db.characters) do rows[#rows + 1] = rec end
-    end
-    table.sort(rows, function(a, b) return tostring(a.name) < tostring(b.name) end)
-    local todayKey = IGOLD.TodayKey()
-    for _, rec in ipairs(rows) do
-        local right = IGOLD.FormatMoney(rec.lastBalance or 0)
-        local net = rec.daily and rec.daily[todayKey]
-        if net ~= nil then
-            right = right .. "  (today: " .. IGOLD.ColourNet(net) .. ")"
+    if shown("startingGold") then
+        upperShown = upperShown + 1
+        local dayStart = 0
+        if record and record.dayStart then
+            dayStart = record.dayStart[IGOLD.TodayKey()] or 0
         end
-        tooltip:AddDoubleLine(tostring(rec.name or "Unknown"), right, 1, 1, 1, 1, 1, 1)
+        tooltip:AddDoubleLine("|cffebe6d6Starting gold|r", IGOLD.FormatMoneyColoured(dayStart), 1, 1, 1, 1, 1, 1)
     end
-    -- Every character the addon has seen, current one included (S3).
-    local total = 0
-    for _, rec in ipairs(rows) do total = total + (rec.lastBalance or 0) end
-    tooltip:AddDoubleLine("Total — all characters (last known)", IGOLD.FormatMoney(total), 1, 1, 1, 1, 1, 1)
-    tooltip:AddLine("Today counts from first sight each day.", 0.7, 0.7, 0.7)
+    if shown("yesterday") then
+        upperShown = upperShown + 1
+        tooltip:AddDoubleLine("|cffebe6d6Yesterday|r", IGOLD.ColourNet(IGOLD.YesterdayNet(record)), 1, 1, 1, 1, 1, 1)
+    end
+    if shown("week") then
+        upperShown = upperShown + 1
+        tooltip:AddDoubleLine("|cffebe6d6This week|r", IGOLD.ColourNet(IGOLD.WeekNet(record)), 1, 1, 1, 1, 1, 1)
+    end
+    if shown("month") then
+        upperShown = upperShown + 1
+        tooltip:AddDoubleLine("|cffebe6d6This month|r", IGOLD.ColourNet(IGOLD.MonthNet(record)), 1, 1, 1, 1, 1, 1)
+    end
+    if shown("session") then
+        upperShown = upperShown + 1
+        tooltip:AddDoubleLine("|cffebe6d6Session|r", IGOLD.ColourNet(IGOLD.SessionNet()), 1, 1, 1, 1, 1, 1)
+    end
+    if shown("perHour") then
+        local perHour = IGOLD.PerHourNet()
+        if perHour ~= nil then
+            upperShown = upperShown + 1
+            tooltip:AddDoubleLine("|cffebe6d6Per hour|r", IGOLD.ColourPerHour(perHour), 1, 1, 1, 1, 1, 1)
+        end
+    end
+    local charactersShown = shown("characters")
+    local totalShown = shown("total")
+    if charactersShown or totalShown then
+        -- The blank separator belongs to the character section:
+        -- it only prints when there is an upper block to
+        -- separate from.
+        if upperShown > 0 then tooltip:AddLine(" ") end
+        -- Every character the addon has seen, in name order. Other
+        -- characters' figures are last-known from their last login — only
+        -- the current character's numbers are live.
+        local rows = {}
+        if IGOLD.db then
+            for _, rec in pairs(IGOLD.db.characters) do rows[#rows + 1] = rec end
+        end
+        table.sort(rows, function(a, b) return tostring(a.name) < tostring(b.name) end)
+        if charactersShown then
+            tooltip:AddLine("|cffffd200Characters (balances are last known):|r")
+            local todayKey = IGOLD.TodayKey()
+            for _, rec in ipairs(rows) do
+                local right = IGOLD.FormatMoneyColoured(rec.lastBalance or 0)
+                local net = rec.daily and rec.daily[todayKey]
+                if net ~= nil then
+                    right = right .. "  (today: " .. IGOLD.ColourNet(net) .. ")"
+                end
+                tooltip:AddDoubleLine("|cffebe6d6" .. tostring(rec.name or "Unknown") .. "|r", right, 1, 1, 1, 1, 1, 1)
+            end
+        end
+        if totalShown then
+            -- Every character the addon has seen, current one included (S3).
+            local total = 0
+            for _, rec in ipairs(rows) do total = total + (rec.lastBalance or 0) end
+            tooltip:AddDoubleLine("|cffebe6d6Total — all characters (last known)|r", IGOLD.FormatMoneyColoured(total), 1, 1, 1, 1, 1, 1)
+        end
+    end
+    tooltip:AddLine("|cffb3b3b3Today counts from first sight each day.|r")
     if showControls then
-        tooltip:AddLine("Shift left click to drag", 0.7, 0.7, 0.7)
-        tooltip:AddLine("/igold to hide or unhide", 0.7, 0.7, 0.7)
+        tooltip:AddLine("|cffb3b3b3Left click: toggle panel|r")
+        tooltip:AddLine("|cffb3b3b3Shift left click and hold: drag|r")
+        tooltip:AddLine("|cffb3b3b3Right click: Options|r")
     end
 end
 
@@ -575,20 +670,24 @@ end
 
 -- ---------------------------------------------------------------------------
 -- The standalone bar (the anchor) — v0.3.0. A small frame showing the
--- current character's gold, sized to exactly fit its text. Locked by
+-- current character's gold beside a coin icon (S69), sized to
+-- exactly fit coin + text. Locked by
 -- default: plain clicks never move it; SHIFT-left-click drags it.
 -- /igold hides or unhides it — since v0.3.7 the bar carries no hide
 -- control of its own: a hidden bar takes no clicks, so its own toggle
 -- could only ever hide, never bring it back; the toggle lives on
--- surfaces that stay visible (the slash command, and the Titan
--- button's shift-right-click in the Titan piece). Plain left-click
--- opens the What's New / About panel. Position, hidden state and the
+-- surfaces that stay visible (the slash command, the Settings
+-- tick, and the Show gold bar tick in both buttons' right-click
+-- menus). Plain left-click toggles the What's New / Settings /
+-- About panel. Position, hidden state and the
 -- moved flag live in the DB's account-wide `ui` table. NO auto-hide,
 -- ever: the bar appears on first install in the centre of the screen
 -- with the move hint written on it, and only the player hides it.
 -- ---------------------------------------------------------------------------
-local ANCHOR_HEIGHT = 22
-local ANCHOR_PAD = 18 -- total horizontal padding around the text
+local ANCHOR_HEIGHT = 24 -- matches IDLE's bar (S70, Thaxtin 2026-12-24)
+local ANCHOR_PAD = 18 -- total horizontal padding around icon + text
+local ANCHOR_ICON_SIZE = 18 -- coin beside the text (v1.1.0, S69)
+local ANCHOR_ICON_GAP = 4 -- between the coin and the text
 
 function IGOLD.RefreshAnchor()
     local bar = IGOLD.anchor
@@ -596,20 +695,39 @@ function IGOLD.RefreshAnchor()
     local text = IGOLD.AnchorText()
     bar.text:SetText(text)
     local width = (bar.text.GetStringWidth and bar.text:GetStringWidth()) or 0
-    bar:SetSize(width + ANCHOR_PAD, ANCHOR_HEIGHT)
+    bar:SetSize(width + ANCHOR_PAD + ANCHOR_ICON_SIZE + ANCHOR_ICON_GAP,
+        ANCHOR_HEIGHT)
+    if IGOLD.BarShown() then bar:Show() else bar:Hide() end
+end
+
+-- S78 (Thaxtin, 2026-12-24): bar hidden + no Titan detected =
+-- bar auto-shows, so nobody is stranded without a surface. The
+-- saved choice stays untouched; Titan back, old state returns.
+-- An explicit toggle during a Titan-absent run wins for that
+-- session only (barOverride, never saved).
+function IGOLD.BarShown()
     local ui = IGOLD.UI()
-    if ui and ui.hidden then
-        bar:Hide()
-    else
-        bar:Show()
-    end
+    if not (ui and ui.hidden) then return true end
+    if IGOLD.barOverride then return false end
+    local titan = IGOLD.TitanPresent and IGOLD.TitanPresent()
+    return not titan
 end
 
 function IGOLD.ToggleAnchor()
     local ui = IGOLD.UI()
     if not ui then return end
-    ui.hidden = not ui.hidden
+    if IGOLD.BarShown() and ui.hidden then
+        IGOLD.barOverride = true
+    else
+        ui.hidden = not ui.hidden
+        IGOLD.barOverride = nil
+    end
     IGOLD.RefreshAnchor()
+    -- Keep the Settings "Show gold bar" tick in sync when the
+    -- toggle came from a click or the slash command (v1.1.0).
+    if IGOLD.panel and IGOLD.panel.refreshSettings then
+        IGOLD.panel.refreshSettings()
+    end
 end
 
 -- The toggle with its spoken state (v0.3.12): /igold and the
@@ -626,21 +744,89 @@ end
 
 -- ---------------------------------------------------------------------------
 -- The minimap button (v0.3.12; simplified v1.0.1 on Thaxtin's
--- live ruling): a gold coin on the minimap ring — the game's own
+-- live ruling; right-click menu v1.1.0, settled with Thaxtin
+-- 2026-12-22): a gold coin on the minimap ring — the game's own
 -- coin texture Forever peers ship (GuildBankToons, BagBrother).
 -- Three plain gestures, the same map as the Titan button's:
--- left click opens the panel, left click AND HOLD drags the
+-- left click toggles the panel, left click AND HOLD drags the
 -- button around the ring (its angle saved account-wide in the
--- ui table), right click hides or unhides the gold bar (the
--- noted toggle, shared with /igold). The button's own hide
--- option is the tick in the panel (plus /igold button); it
--- starts shown. v1.0.0's right-click menu is GONE — live, it
--- hid the coin behind a menu entry whose only signpost sat on
--- the vanished button's own tooltip; Thaxtin called it over-
--- complicated and it was. The button is an unhide path that
--- survives the bar being hidden and Titan being absent — the
--- independence principle, on the minimap.
+-- ui table), right click opens the options menu — the family
+-- standard (SOP §17): the frequent ticks beside no open entry
+-- (left click already opens the panel), and NO minimap hide
+-- entry ever (v1.0.0's menu hid the coin behind an entry whose
+-- only signpost sat on the vanished button's own tooltip;
+-- Thaxtin called it over-complicated and it was). The button's
+-- own hide option is the tick in the panel's Settings tab; it
+-- starts shown. The button is an unhide path that survives the
+-- bar being hidden and Titan being absent — the independence
+-- principle, on the minimap.
 -- ---------------------------------------------------------------------------
+-- The coin's options menu (v1.1.0), on IDLE's shipped
+-- UIDropDownMenu construction (IRS adopted the same): a lazily
+-- built UIDropDownMenuTemplate frame, entries added inside
+-- UIDropDownMenu_Initialize — which the client re-runs on every
+-- open, so the ticks always read their stores fresh — opened
+-- with ToggleDropDownMenu anchored to the coin. The three ticks
+-- are the frequent ones Thaxtin settled: Show gold bar (right
+-- click still basically means the gold bar, on a tick now),
+-- Characters and Total (the alt block). Same stores as the
+-- Settings ticks, live sync both ways through the same toggle
+-- functions. The dropdown globals are read through _G under
+-- guard, the IRS shape: absent library, silent no-op.
+local coinMenu
+-- One options menu, three anchors (S72, Thaxtin 2026-12-24): the
+-- coin, and now the gold bar itself — right click on the bar was
+-- a dead click while every other family surface opened options.
+function IGOLD.ToggleOptionsMenu(btn)
+    if not btn then return end
+    local ddCreateInfo = _G.UIDropDownMenu_CreateInfo
+    local ddAddButton = _G.UIDropDownMenu_AddButton
+    local ddInitialize = _G.UIDropDownMenu_Initialize
+    local ddToggle = _G.ToggleDropDownMenu
+    if not (ddCreateInfo and ddAddButton and ddInitialize
+        and ddToggle) then
+        return
+    end
+    if GameTooltip and GameTooltip.Hide then GameTooltip:Hide() end
+    if not coinMenu then
+        coinMenu = CreateFrame("Frame",
+            "IdealGoldOverviewLiveDisplayMinimapMenu", UIParent,
+            "UIDropDownMenuTemplate")
+        IGOLD.coinMenu = coinMenu
+        ddInitialize(coinMenu, function()
+            local ui = IGOLD.UI()
+            local info = ddCreateInfo()
+            info.text = "Show gold bar"
+            info.checked = IGOLD.BarShown()
+            info.func = function() IGOLD.ToggleAnchor() end
+            ddAddButton(info)
+            info = ddCreateInfo()
+            info.text = "Characters"
+            info.checked = IGOLD.TooltipRowShown("characters")
+            info.func = function()
+                IGOLD.ToggleTooltipRow("characters")
+                if IGOLD.panel and IGOLD.panel.refreshSettings then
+                    IGOLD.panel.refreshSettings()
+                end
+            end
+            ddAddButton(info)
+            info = ddCreateInfo()
+            info.text = "Total"
+            info.checked = IGOLD.TooltipRowShown("total")
+            info.func = function()
+                IGOLD.ToggleTooltipRow("total")
+                if IGOLD.panel and IGOLD.panel.refreshSettings then
+                    IGOLD.panel.refreshSettings()
+                end
+            end
+            ddAddButton(info)
+        end)
+    end
+    ddToggle(1, nil, coinMenu, btn, 0, 0)
+end
+function IGOLD.ToggleCoinMenu()
+    IGOLD.ToggleOptionsMenu(IGOLD.minimapButton)
+end
 function IGOLD.CreateMinimapButton()
     if IGOLD.minimapButton then return end
     if type(Minimap) ~= "table" and type(Minimap) ~= "userdata" then return end
@@ -695,15 +881,15 @@ function IGOLD.CreateMinimapButton()
         if button == "LeftButton" then
             IGOLD.TogglePanel()
         elseif button == "RightButton" then
-            IGOLD.ToggleAnchorNoted()
+            IGOLD.ToggleCoinMenu()
         end
     end)
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         IGOLD.BuildTooltip(GameTooltip, false)
-        GameTooltip:AddLine("Left click: toggle panel", 0.7, 0.7, 0.7)
-        GameTooltip:AddLine("Left click and hold: drag", 0.7, 0.7, 0.7)
-        GameTooltip:AddLine("Right click to hide or unhide the gold bar", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("|cffb3b3b3Left click: toggle panel|r")
+        GameTooltip:AddLine("|cffb3b3b3Left click and hold: drag|r")
+        GameTooltip:AddLine("|cffb3b3b3Right click: Options|r")
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -714,7 +900,8 @@ function IGOLD.CreateMinimapButton()
     if ui and ui.minimapHidden then btn:Hide() end
 end
 
--- /igold button (v0.3.12): the minimap button's own hide option.
+-- The minimap button's own hide option: the Settings tick
+-- (v1.1.0; /igold button only opens the panel, where it lives).
 function IGOLD.ToggleMinimapButton()
     local ui = IGOLD.UI()
     if not ui then return end
@@ -722,6 +909,9 @@ function IGOLD.ToggleMinimapButton()
     if IGOLD.minimapButton then
         if ui.minimapHidden then IGOLD.minimapButton:Hide()
         else IGOLD.minimapButton:Show() end
+    end
+    if IGOLD.panel and IGOLD.panel.refreshSettings then
+        IGOLD.panel.refreshSettings()
     end
     if ui.minimapHidden then
         IGOLD.Print("the minimap button is hidden.")
@@ -777,15 +967,29 @@ function IGOLD.CreateAnchor()
     bar:SetClampedToScreen(true)
     bar:EnableMouse(true)
     bar:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    bar:SetBackdrop({
-        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        tile = true, tileSize = 16, edgeSize = 10,
-        insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    if bar.SetBackdropColor then bar:SetBackdropColor(0, 0, 0, 0.85) end
+    -- Family bar face (S70, Thaxtin 2026-12-24): the house kit
+    -- crimson (0.23, 0.06, 0.05) with the hairline gold edge,
+    -- matching IDLE's standalone bar exactly, so stacked family
+    -- bars read as siblings. Inlined because HouseBackdrop is
+    -- defined with the panel, below this function.
+    bar:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    if bar.SetBackdropColor then bar:SetBackdropColor(0.23, 0.06, 0.05, 1) end
+    if bar.SetBackdropBorderColor then
+        bar:SetBackdropBorderColor(0.85, 0.65, 0.25, 1)
+    end
+    -- The coin (v1.1.0, S69, Thaxtin's idea 2026-12-22): the same
+    -- icon as the minimap coin and the Titan button, left of the
+    -- gold, so the bar reads as IGOLD at a glance instead of a
+    -- bare number. Decoration on the bar frame itself — clicks,
+    -- drag and tooltip are the frame's, unchanged.
+    local icon = bar:CreateTexture(nil, "OVERLAY")
+    icon:SetSize(ANCHOR_ICON_SIZE, ANCHOR_ICON_SIZE)
+    icon:SetPoint("LEFT", bar, "LEFT", ANCHOR_PAD / 2, 0)
+    icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
+    bar.icon = icon
     local fs = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    fs:SetPoint("CENTER", bar, "CENTER", 0, 0)
+    fs:SetPoint("LEFT", icon, "RIGHT", ANCHOR_ICON_GAP, 0)
     bar.text = fs
 
     bar:SetScript("OnMouseDown", function(self, button)
@@ -810,7 +1014,11 @@ function IGOLD.CreateAnchor()
         IGOLD._anchorDragged = true
         IGOLD.RefreshAnchor()
     end)
-    bar:SetScript("OnClick", function(_, button)
+    bar:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then
+            if not ShiftDown() then IGOLD.ToggleOptionsMenu(self) end
+            return
+        end
         if button ~= "LeftButton" then return end
         if IGOLD._anchorDragged then
             IGOLD._anchorDragged = nil
@@ -838,13 +1046,15 @@ function IGOLD.CreateAnchor()
 end
 
 -- ---------------------------------------------------------------------------
--- What's New / About panel — the family SOP shape (IDLE / IRS): a
--- What's New page (entries newest first, gold version prefixes, the
--- same words as the changelog) and an About page built from the
--- family master as separate spaced blocks inside a scroll frame
--- with a visible scrollbar, swapped by two house-kit tab buttons.
--- Built lazily on first click — never at login — and every open
--- lands on What's New.
+-- What's New / Settings / About panel — the family SOP shape
+-- (IDLE / IRS): a What's New page (entries newest first, gold
+-- version prefixes, the same words as the changelog), a Settings
+-- page (v1.1.0: tooltip-line ticks, all on by default, plus the
+-- gold bar, minimap button and login reminder ticks), and an
+-- About page built from the family master as separate spaced
+-- blocks inside a scroll frame with a visible scrollbar, swapped
+-- by three house-kit tab buttons. Built lazily on first click —
+-- never at login — and every open lands on What's New.
 -- ---------------------------------------------------------------------------
 -- What's New entries (post-publish form, SOP §11): the shipped
 -- page is the Published line alone; future versions' entries
@@ -852,6 +1062,7 @@ end
 -- the page caps at the last five versions. The pre-publish
 -- build history lives in git, never on this page.
 IGOLD.WHATS_NEW = {
+    { "1.1.0", "New Settings tab: choose which lines the tooltip shows, with ticks for the minimap button and the gold bar. Right click on the gold bar or either button now opens options. The gold bar now carries a little coin beside your gold, and wears the family crimson and gold at the family bar size. Money now reads white with gold, silver and copper letters, on the bar, the Titan button and the tooltip." },
     { "1.0.2", "Tidier About page, shorter button tooltips, and no more login reminder in chat." },
     { "1.0.1", "A character with a surname now shows their full name in the tooltip's character list." },
 }
@@ -885,6 +1096,7 @@ end
 
 -- The About page as BLOCKS (SOP §9, settled shape 2026-12-21):
 -- nothing on the page describes the addon itself — heading,
+-- the settled one-liner directly under it (2026-12-22 rule),
 -- author, the open line, the merged pointer with this addon's
 -- CurseForge address copyable under it, licence, the family
 -- section (PUBLISHED-ONLY, canonical lines verbatim from SOP
@@ -898,6 +1110,8 @@ function IGOLD.AboutBlocks()
     return {
         { key = "heading", font = "GameFontNormalLarge",
           text = "|cffffd200" .. IGOLD.NAME .. " " .. DisplayVersion() .. "|r" },
+        { key = "oneLiner",
+          text = "Goblin-grade accounting." },
         { key = "author",
           text = "Thaxtin, author of the Ideal addons" },
         { key = "open",
@@ -1335,6 +1549,15 @@ function IGOLD.CreatePanel()
     UpdateAboutBar()
     panel.about = about
 
+    -- The Settings page (v1.1.0, Thaxtin's direction 2026-12-22):
+    -- ticks for every line the tooltip shows (all on by default),
+    -- and the minimap button tick moved here from the tab row,
+    -- joined by the gold bar and login reminder ticks. The page
+    -- is plain house-kit ticks on the panel surface — no scroll:
+    -- the whole list fits the 450 floor.
+    local settings = makePage()
+    panel.settings = settings
+
     -- Size the panel to its What's New text (v0.3.4, as settled
     -- 2026-12-19): at a fixed 320 the What's New body outgrew the
     -- page and drew over the footer — a FontString draws past its
@@ -1393,61 +1616,127 @@ function IGOLD.CreatePanel()
         return b
     end
     local whatsNewTab = TabButton("What's New", 16)
-    local aboutTab = TabButton("About", 126)
+    local settingsTab = TabButton("Settings", 126)
+    local aboutTab = TabButton("About", 236)
 
-    -- The minimap button's hide option (Thaxtin's direction,
-    -- 2026-12-19): a tick in the panel, on the tab row's right —
-    -- ticked means the coin shows. It replaces the menu entry
-    -- that stranded him (a click hid the coin with its only
-    -- signpost on the coin's own tooltip). The panel always
-    -- opens, so the tick is always reachable; /igold button
-    -- remains as the second path.
-    local tick = CreateFrame("Button", nil, panel, "BackdropTemplate")
-    HouseBackdrop(tick, 0.23, 0.06, 0.05, HOUSE_EDGE)
-    tick:SetSize(22, 22)
-    tick:SetPoint("TOPLEFT", panel, "TOPLEFT", 422, -69)
-    local tickMark = tick:CreateTexture(nil, "OVERLAY")
-    tickMark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-    tickMark:SetAllPoints(tick)
-    tick.mark = tickMark
-    local tickLabel = tick:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    tickLabel:SetPoint("LEFT", tick, "RIGHT", 5, 0)
-    tickLabel:SetText("Minimap button")
-    tickLabel:SetTextColor(0.92, 0.90, 0.84)
-    tick.label = tickLabel
-    local function RefreshTick()
-        local ui = IGOLD.UI()
-        tickMark:SetShown(not (ui and ui.minimapHidden))
+    -- The Settings ticks (v1.1.0): the house tick construction the
+    -- minimap tick wore on the tab row — 22×22 kit face, check
+    -- mark, small cream label — now a small factory for the whole
+    -- page. Ticked always means "shown / on".
+    local function MakeTick(x, y, labelText)
+        local tick = CreateFrame("Button", nil, settings, "BackdropTemplate")
+        HouseBackdrop(tick, 0.23, 0.06, 0.05, HOUSE_EDGE)
+        HouseHighlight(tick)
+        HousePushed(tick)
+        tick:SetSize(22, 22)
+        tick:SetPoint("TOPLEFT", settings, "TOPLEFT", x, y)
+        local mark = tick:CreateTexture(nil, "OVERLAY")
+        mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+        mark:SetAllPoints(tick)
+        tick.mark = mark
+        local label = tick:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        label:SetPoint("LEFT", tick, "RIGHT", 5, 0)
+        label:SetText(labelText)
+        label:SetTextColor(0.92, 0.90, 0.84)
+        tick.label = label
+        return tick
     end
-    tick:SetScript("OnClick", function()
+    local function SettingsHeading(y, text)
+        local h = settings:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        h:SetPoint("TOPLEFT", settings, "TOPLEFT", 2, y)
+        h:SetText(text)
+        h:SetTextColor(1, 0.82, 0.20)
+        return h
+    end
+
+    -- Settled order (Thaxtin, 2026-12-22): the three general
+    -- ticks first, then the Tooltip section.
+    -- The minimap button's hide option (Thaxtin's direction,
+    -- 2026-12-19; moved into Settings 2026-12-22): ticked means
+    -- the coin shows. It replaces the menu entry that stranded
+    -- him (a click hid the coin with its only signpost on the
+    -- coin's own tooltip). The panel always opens, so the tick
+    -- is always reachable.
+    local minimapTick = MakeTick(2, -4, "Minimap button")
+    minimapTick:SetScript("OnClick", function()
         IGOLD.ToggleMinimapButton()
-        RefreshTick()
     end)
-    panel.minimapTick = tick
-    panel.refreshTick = RefreshTick
-    RefreshTick()
+    panel.minimapTick = minimapTick
+
+    -- Show gold bar (settled 2026-12-22, ON by default — we
+    -- can't assume anybody runs Titan): the same ui.hidden
+    -- store the right-click menus and /igold toggle, so every
+    -- path stays in sync — flipping the tick shows or hides
+    -- the bar at once, and a menu or slash toggle updates the
+    -- tick through ToggleAnchor's refresh.
+    local barTick = MakeTick(2, -31, "Show gold bar")
+    barTick:SetScript("OnClick", function()
+        IGOLD.ToggleAnchor()
+    end)
+    panel.barTick = barTick
+
+    panel.tooltipHeading = SettingsHeading(-67, "Tooltip")
+    local tooltipNote = settings:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    tooltipNote:SetPoint("TOPLEFT", settings, "TOPLEFT", 2, -87)
+    tooltipNote:SetText("Ticked lines show in the tooltip.")
+    tooltipNote:SetTextColor(0.92, 0.90, 0.84)
+    panel.tooltipNote = tooltipNote
+
+    -- One tick per tooltip row, in tooltip order, down the left
+    -- column then the right. All default on (absent key = shown).
+    local tooltipTicks = {}
+    for i, row in ipairs(IGOLD.TOOLTIP_ROWS) do
+        local col = (i > 5) and 268 or 2
+        local rowIndex = (i > 5) and (i - 6) or (i - 1)
+        local tick = MakeTick(col, -109 - rowIndex * 27, row.label)
+        tick.rowKey = row.key
+        tick:SetScript("OnClick", function()
+            IGOLD.ToggleTooltipRow(row.key)
+            panel.refreshSettings()
+        end)
+        tooltipTicks[row.key] = tick
+    end
+    panel.tooltipTicks = tooltipTicks
+
+    -- Every tick mark reads its store fresh, so the page can
+    -- never show a stale state however the change was made.
+    local function RefreshSettings()
+        local ui = IGOLD.UI()
+        for _, row in ipairs(IGOLD.TOOLTIP_ROWS) do
+            tooltipTicks[row.key].mark:SetShown(IGOLD.TooltipRowShown(row.key))
+        end
+        barTick.mark:SetShown(IGOLD.BarShown())
+        minimapTick.mark:SetShown(not (ui and ui.minimapHidden))
+    end
+    panel.refreshSettings = RefreshSettings
+    RefreshSettings()
 
     panel.whatsNewTab = whatsNewTab
+    panel.settingsTab = settingsTab
     panel.aboutTab = aboutTab
 
     local function ShowView(which)
-        local news = (which == "news")
-        if news then whatsNew:Show() else whatsNew:Hide() end
-        if news then about:Hide() else about:Show() end
-        whatsNewTab.label:SetTextColor(news and 1 or 0.70, news and 0.87 or 0.64, news and 0.60 or 0.55)
-        aboutTab.label:SetTextColor(news and 0.70 or 1, news and 0.64 or 0.87, news and 0.55 or 0.60)
-        whatsNewTab.underline:SetShown(news)
-        aboutTab.underline:SetShown(not news)
-        if not news then ResetAboutScroll() end
-        if news and whatsNew.resetScroll then whatsNew.resetScroll() end
+        local pages = { news = whatsNew, settings = settings, about = about }
+        local tabs = { news = whatsNewTab, settings = settingsTab, about = aboutTab }
+        for name, page in pairs(pages) do
+            if name == which then page:Show() else page:Hide() end
+        end
+        for name, tab in pairs(tabs) do
+            local active = (name == which)
+            tab.label:SetTextColor(active and 1 or 0.70, active and 0.87 or 0.64, active and 0.60 or 0.55)
+            tab.underline:SetShown(active)
+        end
+        if which == "about" then ResetAboutScroll() end
+        if which == "news" and whatsNew.resetScroll then whatsNew.resetScroll() end
+        if which == "settings" then RefreshSettings() end
         -- The incoming page's scrollbar refreshes HERE, on the
         -- switch: a hidden page's scroll range reads empty in the
         -- client, so a bar sized while its page was hidden never
         -- appears (Thaxtin's live catch on the About, 2026-12-19).
-        if news then
+        if which == "news" then
             if whatsNew.updateBar then whatsNew.updateBar() end
             if whatsNew.armBarRefresh then whatsNew.armBarRefresh() end
-        else
+        elseif which == "about" then
             if about.updateBar then about.updateBar() end
             if about.armBarRefresh then about.armBarRefresh() end
         end
@@ -1455,6 +1744,7 @@ function IGOLD.CreatePanel()
     end
     panel.ShowView = ShowView
     whatsNewTab:SetScript("OnClick", function() ShowView("news") end)
+    settingsTab:SetScript("OnClick", function() ShowView("settings") end)
     aboutTab:SetScript("OnClick", function() ShowView("about") end)
 
     -- The house X (v0.3.10, SOP §6): the panel's ONLY close — a
@@ -1512,7 +1802,7 @@ function IGOLD.ShowPanel()
     if panel.about and panel.about.updateBar then
         panel.about.updateBar()
     end
-    if panel.refreshTick then panel.refreshTick() end
+    if panel.refreshSettings then panel.refreshSettings() end
     if panel.whatsNew and panel.whatsNew.armBarRefresh then
         panel.whatsNew.armBarRefresh()
     end
@@ -1543,17 +1833,16 @@ function IGOLD.OnLogin()
     -- with no Titan it registers nothing and the bar stands alone.
     if IGOLD.RegisterTitanFeed then IGOLD.RegisterTitanFeed() end
     IGOLD.UpdateText()
-    -- Nothing prints at login (Thaxtin's ruling, 2026-12-21):
-    -- general chat chatter is deleted, not gated — the v0.3.7
-    -- load note is gone.
+    -- Nothing prints at login (Thaxtin, 2026-12-24: login
+    -- reminder removed, not necessary).
 end
 
 -- ---------------------------------------------------------------------------
 -- Slash command: /igold on its own hides or unhides the standalone
 -- bar — the toggle that works from every state, hidden included, and
 -- since v0.3.7 the bar's only toggle besides the Titan button's;
--- /igold reset re-centres the bar; /igold help prints the about
--- line. There is nothing to configure.
+-- /igold reset re-centres the bar; /igold button opens the panel
+-- (Settings lives there); /igold help prints the about line.
 -- ---------------------------------------------------------------------------
 SLASH_IGOLD1 = "/igold"
 if type(SlashCmdList) == "table" then
@@ -1563,15 +1852,15 @@ if type(SlashCmdList) == "table" then
             local record = IGOLD.GetRecord(false)
             IGOLD.Print(DisplayVersion() ..
                 " — today's net: " .. IGOLD.FormatMoney(IGOLD.TodayNet(record)) ..
-                ". Nothing to set up: /igold hides or unhides the gold bar, and on Titan Panel too if you run it.")
+                ". /igold hides or unhides the gold bar; settings are in the panel.")
             IGOLD.Print("/igold reset puts the gold bar back in the centre of the screen.")
-            IGOLD.Print("/igold button opens the panel — the minimap button's tick is there.")
+            IGOLD.Print("/igold button opens the panel — the Settings tab is there.")
         elseif arg == "reset" then
             IGOLD.ResetAnchor()
         elseif arg == "button" then
             -- Not a toggle (v1.0.2): hiding and unhiding happen
-            -- at the panel tick only (the family rule). The
-            -- command opens the panel, where the tick is.
+            -- at the Settings tick only (the family rule). The
+            -- command opens the panel, where Settings is.
             IGOLD.TogglePanel()
         else
             IGOLD.ToggleAnchorNoted()

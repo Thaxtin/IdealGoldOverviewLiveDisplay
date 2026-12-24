@@ -1,77 +1,46 @@
 # Ideal Gold Overview, Live Display
 
-**Status:** 1.0.2 — current version, for WoW Forever 1.60.1. Live on [CurseForge](https://www.curseforge.com/wow/addons/ideal-gold-overview-live-display) · [Wago](https://addons.wago.io/addons/ideal-gold-overview-live-display) · [WoWInterface](https://www.wowinterface.com/downloads/info27404-IdealGoldOverviewLiveDisplay.html).
+**Status:** 1.0.0 — first release, live-tested on WoW Forever.
 
-Goblin-grade accounting.
+Author: Thaxtin, author of the Ideal addon family. MIT License — Copyright (c) 2026 Thaxtin (see `LICENSE`).
 
-Featherweight, designed specifically for World of Warcraft Forever
-— not a port — and it works out of the box: install it, and it is
-already keeping score. No setup, no settings to learn.
+A featherweight gold tracker for World of Warcraft Forever. It shows your current character's gold — on its own small bar, on Titan Panel, or both — coloured by whether you're up or down on the day, with a tooltip that breaks down today, yesterday, the week, the month, and every character's balance.
 
-## Description
+## The bar
 
-### What it does
+- The standalone bar shows your gold and nothing else, sized to fit it. A brand-new character shows 0g 0s 0c.
+- First install, it appears in the middle of your screen with "Shift left click to move" written on it. That note disappears the first time you move it.
+- **Shift-left-click** drags the bar. **/igold** hides or unhides the bar.
+- Left-click the bar (or the Titan button, or the minimap coin) to open or close the panel — What's New, Settings and About. The Settings tab chooses which lines the tooltip shows.
+- The tooltip on the bar carries the same two reminders.
 
-You always know whether today is a good day or a bad day for your
-gold — without opening a single window. IGOLD keeps a running
-score for every character you play: what you started the day
-with, what you have gained or lost since, and what every
-character you own is carrying right now.
+## Titan Panel
 
-### Features
+If you run Titan Panel, IGOLD also appears there as a plugin — same numbers, same tooltip (without the bar's movement reminders, which don't apply there). Right-click opens options — Show gold bar, Characters and Total ticks — inside Titan's own menu.
 
-- **A small gold bar** that shows your current character's gold
-  and nothing else, coloured green when you are up on the day
-  and red when you are down — the day's verdict at a glance,
-  always on screen.
-- **A full breakdown on hover:** today, your starting gold,
-  yesterday, the last seven days, this month, your session and
-  what you are making per hour — plus every character's balance
-  and the total across all of them.
-- **A Titan Panel plugin** with the same numbers and the same
-  tooltip, if you run Titan — and no dependence on it if you
-  don't.
-- **A gold-coin minimap button** that opens or closes the
-  panel, drags around the ring, and hides or unhides the bar.
-- **Every character counted:** switch characters and each one's
-  day is kept separately, under its own full name — surnames
-  included.
+Hid the bar and can't remember how to get it back? Right-click either button and tick Show gold bar — or type /igold.
 
-### How it works
+## The minimap button
 
-The bar sits where you put it — shift-left-click drags it, and
-it stays there. It never hides itself; /igold hides or unhides
-it when you want it gone. Hovering the bar, the coin or the
-Titan button shows the breakdown. Left-clicking any of them
-opens a small panel with what's new and the family list; the
-coin's own hide option is a tick in that panel.
+A gold coin button sits on the minimap ring. Left click opens or closes the panel;
+left click and hold drags the coin around the ring; right click opens
+options (Show gold bar, Characters, Total). The button's own hide option
+is the "Minimap button" tick in the panel's Settings tab (`/igold button`
+opens the panel, where the tick is).
 
-IGOLD watches your money as it changes while you play and
-writes each day's score into its own saved data, so yesterday
-and the week survive logging out. A day starts from the gold
-you hold when you are first seen that day.
+## Commands
 
-One honest limit: IGOLD can only see money while you are
-playing a character. Gold that moves while you are logged out,
-or on a character you never log into, is not counted — each
-character's total is what IGOLD last saw them holding. It does
-not track the bank or mail; it watches the gold on your
-characters.
+- `/igold` — hide or unhide the gold bar
+- `/igold button` — open the panel (the minimap button's hide tick is there)
+- `/igold help` — the full list in chat
 
-Copy the `IdealGoldOverviewLiveDisplay` folder into your WoW
-Forever `Interface/AddOns/` folder (the `_forever_` client's
-AddOns folder) and enable it on the character screen.
+## Install
 
-## The Ideal Family
+Copy the `IdealGoldOverviewLiveDisplay` folder into your WoW Forever
+`Interface/AddOns/` folder (the `_forever_` client's AddOns folder)
+and enable it on the character screen.
 
-https://www.curseforge.com/members/IdealThaxtin
-
-- Ideal Reminder System (IRS) — "Buff, weapon-enchant and item reminders for WoW Forever. Auto class presets, party Soulstone tracking, and click-to-add custom reminders — no IDs to type."
-- Ideal Dungeon Level Explorer (IDLE) — "dungeon timing at a glance: the level you can pick up ALL of a dungeon's quests, and the level you can realistically complete them all. Opens from its minimap button (the Dungeon Finder eye)."
-- Ideal Monster Observation Bank (IMOB) — "Quietly learns the truth about WoW Forever mobs — what they cast, what they drop, and whether they run — from real fights, and banks it for your tooltips."
-- Ideal One-Click Purveyor, Evaluator & Net (IOPEN) — "Shows whether the profession items in your bags are worth more disenchanted or sold — labelled prices on every bag tooltip, and one click to process them."
-
-## Bug Report Template
+## Reporting a problem
 
 Reporting a problem? Copy this and fill it in — and post it in CurseForge Comments:
 Version:

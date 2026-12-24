@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Ideal Gold Overview, Live Display
-## Notes: Your gold, day by day
+## Notes: Goblin-grade accounting.
 ## Author: Thaxtin
-## Version: 1.0.2
+## Version: 1.1.0
 ## OptionalDeps: Titan
 ## IconTexture: Interface\AddOns\IdealGoldOverviewLiveDisplay\IdealSeal
 ## SavedVariables: IdealGoldOverviewLiveDisplayDB
