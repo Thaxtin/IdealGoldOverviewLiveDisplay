@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.1.0" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.1.1" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -1062,6 +1062,7 @@ end
 -- the page caps at the last five versions. The pre-publish
 -- build history lives in git, never on this page.
 IGOLD.WHATS_NEW = {
+    { "1.1.1", "The Titan Panel right-click menu now wears the same solid dark background as every other IGOLD menu." },
     { "1.1.0", "New Settings tab: choose which lines the tooltip shows, with ticks for the minimap button and the gold bar. Right click on the gold bar or either button now opens options. The gold bar now carries a little coin beside your gold, and wears the family crimson and gold at the family bar size. Money now reads white with gold, silver and copper letters, on the bar, the Titan button and the tooltip." },
     { "1.0.2", "Tidier About page, shorter button tooltips, and no more login reminder in chat." },
     { "1.0.1", "A character with a surname now shows their full name in the tooltip's character list." },

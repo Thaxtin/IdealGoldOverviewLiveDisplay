@@ -2,7 +2,7 @@
 ## Title: Ideal Gold Overview, Live Display
 ## Notes: Goblin-grade accounting.
 ## Author: Thaxtin
-## Version: 1.1.0
+## Version: 1.1.1
 ## OptionalDeps: Titan
 ## IconTexture: Interface\AddOns\IdealGoldOverviewLiveDisplay\IdealSeal
 ## SavedVariables: IdealGoldOverviewLiveDisplayDB

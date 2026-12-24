@@ -84,6 +84,43 @@ IGOLD.TitanPresent = TitanPresent
 -- The generator Titan_Menu.AddContextMenu calls with
 -- (plugin_frame, root, params): IGOLD's three frequent ticks,
 -- then Titan appends its standard block below them.
+-- S79 (Thaxtin via HQ, 2026-12-24): Titan menu solid black like
+-- every family menu. The LDB feed stays for other broker bars;
+-- on Titan, registry.menuTextFunction routes right click through
+-- Titan's old UIDropDownMenu helper kit (the IDLE/IMOB route),
+-- whose background is the solid dark our own menus wear. The
+-- Blizzard_Menu context route (smoke) is no longer used on Titan.
+local function PrepareTitanMenu()
+    if type(TitanPanelRightClickMenu_AddTitle) == "function" then
+        pcall(TitanPanelRightClickMenu_AddTitle, IGOLD.NAME)
+    end
+    if type(TitanPanelRightClickMenu_AddButton) == "function" then
+        local ticks = {
+            { "Show gold bar", function() return IGOLD.BarShown() end,
+              function() IGOLD.ToggleAnchor() end },
+            { "Characters", function() return IGOLD.TooltipRowShown("characters") end,
+              function() IGOLD.ToggleTooltipRow("characters")
+                  if IGOLD.panel and IGOLD.panel.refreshSettings then
+                      IGOLD.panel.refreshSettings() end end },
+            { "Total", function() return IGOLD.TooltipRowShown("total") end,
+              function() IGOLD.ToggleTooltipRow("total")
+                  if IGOLD.panel and IGOLD.panel.refreshSettings then
+                      IGOLD.panel.refreshSettings() end end },
+        }
+        for _, tick in ipairs(ticks) do
+            local info = {}
+            info.text = tick[1]
+            info.checked = tick[2]()
+            info.func = tick[3]
+            pcall(TitanPanelRightClickMenu_AddButton, info)
+        end
+    end
+    if type(TitanPanelRightClickMenu_AddControlVars) == "function" then
+        pcall(TitanPanelRightClickMenu_AddControlVars, IGOLD.NAME)
+    end
+end
+IGOLD.PrepareTitanMenu = PrepareTitanMenu
+
 local function MenuGenerator(_, root)
     if not root or type(root.CreateCheckbox) ~= "function" then return end
     -- Titan-hosted menu keeps Titan's background (scheme defined
@@ -132,11 +169,6 @@ function IGOLD.TitanOnClick(frame, button)
     local gameTooltip = GameTooltip
     if gameTooltip and type(gameTooltip.Hide) == "function" then
         gameTooltip:Hide()
-    end
-    local titanMenu = Titan_Menu
-    if type(titanMenu) == "table" and type(titanMenu.AddContextMenu) == "function" then
-        titanMenu.AddContextMenu(frame, MenuGenerator)
-        return
     end
     local toggle = TitanPanelRightClickMenu_Toggle
     if TitanPresent() and type(toggle) == "function" then
@@ -290,5 +322,7 @@ function IGOLD.TitanEnteringWorld()
     if type(entry) == "table" then
         entry.menuText = IGOLD.NAME
         entry.menuText_NC = IGOLD.NAME
+        entry.menuTextFunction = PrepareTitanMenu
+        entry.menuContextFunction = nil
     end
 end
