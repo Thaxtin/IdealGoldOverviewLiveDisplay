@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.1.1" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.1.2" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -837,10 +837,11 @@ function IGOLD.CreateMinimapButton()
     btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     btn:RegisterForDrag("LeftButton")
 
-    local icon = btn:CreateTexture(nil, "BACKGROUND")
+    local icon = btn:CreateTexture(nil, "ARTWORK")
     icon:SetSize(20, 20)
     icon:SetPoint("CENTER", 0, 0)
     icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
     local border = btn:CreateTexture(nil, "OVERLAY")
     border:SetSize(54, 54)
@@ -1062,6 +1063,7 @@ end
 -- the page caps at the last five versions. The pre-publish
 -- build history lives in git, never on this page.
 IGOLD.WHATS_NEW = {
+    { "1.1.2", "About page addresses now sit in gold copy boxes, and the minimap coin sits cleaner in its ring." },
     { "1.1.1", "The Titan Panel right-click menu now wears the same solid dark background as every other IGOLD menu." },
     { "1.1.0", "New Settings tab: choose which lines the tooltip shows, with ticks for the minimap button and the gold bar. Right click on the gold bar or either button now opens options. The gold bar now carries a little coin beside your gold, and wears the family crimson and gold at the family bar size. Money now reads white with gold, silver and copper letters, on the bar, the Titan button and the tooltip." },
     { "1.0.2", "Tidier About page, shorter button tooltips, and no more login reminder in chat." },
@@ -1135,6 +1137,12 @@ function IGOLD.AboutBlocks()
           text = "|cffffd200Ideal Monster Observation Bank (IMOB)|r — Quietly learns the truth about WoW Forever mobs — what they cast, what they drop, and whether they run — from real fights, and banks it for your tooltips." },
         { key = "iopen",
           text = "|cffffd200Ideal One-Click Purveyor, Evaluator & Net (IOPEN)|r — Shows whether the profession items in your bags are worth more disenchanted or sold — labelled prices on every bag tooltip, and one click to process them." },
+        { key = "itch",
+          text = "|cffffd200Ideal Talent Comparison Helper (ITCH)|r — Shows you, in plain English, exactly what a talent or Legacy build does — every effect, with real numbers — and compares two builds side by side so you can see what you would gain and what you would lose." },
+        { key = "idata",
+          text = "|cffffd200Ideal Detailed Analysis & Threat Analyzer (IDATA)|r — Damage, threat and loot-roll meters, with threat on every nameplate." },
+        { key = "iecho",
+          text = "|cffffd200Ideal Echoed Chat History, On Return (IECHO)|r — Restores your chat history in the chat window after a reload or relog — in colour, with a gold divider marking where restored lines end and live chat begins." },
         { key = "whatsNewPointer",
           text = "What changed in each build: see the What's New tab." },
     }
@@ -1421,15 +1429,30 @@ function IGOLD.CreatePanel()
             -- A copyable address (SOP §9): an EditBox wearing the
             -- fact-line pale gold; a click focuses and highlights
             -- the whole address for copying.
-            fs = CreateFrame("EditBox", nil, scrollChild)
+            fs = CreateFrame("EditBox", nil, scrollChild, "BackdropTemplate")
             fs:SetSize(ABOUT_W, 18)
             fs:SetFontObject("GameFontNormal")
             fs:SetTextColor(1, 0.87, 0.60)
             fs:SetAutoFocus(false)
+            if fs.SetBackdrop then
+                fs:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8",
+                    edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+                fs:SetBackdropColor(0.05, 0.04, 0.03, 1)
+                fs:SetBackdropBorderColor(0.85, 0.65, 0.25, 1)
+            end
             fs:SetText(spec.text)
+            local lockedText = spec.text
+            fs:SetScript("OnTextChanged", function(self)
+                if self:GetText() ~= lockedText then
+                    self:SetText(lockedText)
+                    self:HighlightText()
+                end
+            end)
             fs:SetCursorPosition(0)
-            fs:SetScript("OnMouseDown", function(self)
-                self:SetFocus()
+            fs:SetScript("OnEditFocusGained", function(self)
+                self:HighlightText()
+            end)
+            fs:SetScript("OnMouseUp", function(self)
                 self:HighlightText()
             end)
             fs:SetScript("OnEditFocusLost", function(self)
