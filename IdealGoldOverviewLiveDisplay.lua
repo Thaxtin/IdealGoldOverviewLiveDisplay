@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.1.2" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.1.3" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -353,6 +353,17 @@ function IGOLD.GetRecord(create)
     if record.name == nil then
         record.name = IGOLD.FullName()
     end
+    -- Class + faction stamped on sight (v1.1.3, Thaxtin
+    -- 2026-12-29): class colours in the character list, and
+    -- other-faction characters hidden unless ticked on.
+    if type(UnitClassBase) == "function" then
+        local classToken = IGOLD.PlainValue(UnitClassBase("player"), "UnitClassBase")
+        if classToken then record.class = classToken end
+    end
+    if type(UnitFactionGroup) == "function" then
+        local faction = IGOLD.PlainValue(UnitFactionGroup("player"), "UnitFactionGroup")
+        if faction then record.faction = faction end
+    end
     return record, key
 end
 
@@ -567,6 +578,33 @@ end
 -- its separator with it — no orphan blank lines, no dangling
 -- headers. The first-sight footer note always shows: it explains
 -- what "Today" means wherever the rows around it stand.
+function IGOLD.ShowOtherFaction()
+    local ui = IGOLD.db and IGOLD.db.ui
+    return type(ui) == "table" and ui.showOtherFaction == true
+end
+function IGOLD.ToggleOtherFaction()
+    local ui = IGOLD.UI(); if not ui then return end
+    if ui.showOtherFaction then ui.showOtherFaction = nil else ui.showOtherFaction = true end
+end
+function IGOLD.RemoveCharacter(key)
+    if not IGOLD.db or not key then return false end
+    if key == IGOLD.GetCharKey() then return false end
+    if IGOLD.db.characters[key] == nil then return false end
+    IGOLD.db.characters[key] = nil
+    return true
+end
+local function ClassColouredName(rec)
+    local name = tostring(rec.name or "Unknown")
+    local colors = _G.RAID_CLASS_COLORS
+    local c = rec.class and type(colors) == "table" and colors[rec.class]
+    if c and c.colorStr then return "|c" .. c.colorStr .. name .. "|r" end
+    if c and c.r then
+        return string.format("|cff%02x%02x%02x%s|r",
+            math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5),
+            math.floor(c.b * 255 + 0.5), name)
+    end
+    return "|cffebe6d6" .. name .. "|r"
+end
 function IGOLD.BuildTooltip(tooltip, showControls)
     if not tooltip or not tooltip.AddLine then return end
     local record = IGOLD.GetRecord(false)
@@ -620,7 +658,13 @@ function IGOLD.BuildTooltip(tooltip, showControls)
         -- the current character's numbers are live.
         local rows = {}
         if IGOLD.db then
-            for _, rec in pairs(IGOLD.db.characters) do rows[#rows + 1] = rec end
+            local myFaction = record and record.faction
+            for _, rec in pairs(IGOLD.db.characters) do
+                if IGOLD.ShowOtherFaction() or not myFaction
+                    or not rec.faction or rec.faction == myFaction then
+                    rows[#rows + 1] = rec
+                end
+            end
         end
         table.sort(rows, function(a, b) return tostring(a.name) < tostring(b.name) end)
         if charactersShown then
@@ -632,7 +676,7 @@ function IGOLD.BuildTooltip(tooltip, showControls)
                 if net ~= nil then
                     right = right .. "  (today: " .. IGOLD.ColourNet(net) .. ")"
                 end
-                tooltip:AddDoubleLine("|cffebe6d6" .. tostring(rec.name or "Unknown") .. "|r", right, 1, 1, 1, 1, 1, 1)
+                tooltip:AddDoubleLine(ClassColouredName(rec), right, 1, 1, 1, 1, 1, 1)
             end
         end
         if totalShown then
@@ -1063,11 +1107,11 @@ end
 -- the page caps at the last five versions. The pre-publish
 -- build history lives in git, never on this page.
 IGOLD.WHATS_NEW = {
+    { "1.1.3", "Character names in the tooltip now wear their class colours. Other-faction characters stay hidden unless you tick Show other faction in Settings, where you can also remove a character you no longer have." },
     { "1.1.2", "About page addresses now sit in gold copy boxes, and the minimap coin sits cleaner in its ring." },
     { "1.1.1", "The Titan Panel right-click menu now wears the same solid dark background as every other IGOLD menu." },
     { "1.1.0", "New Settings tab: choose which lines the tooltip shows, with ticks for the minimap button and the gold bar. Right click on the gold bar or either button now opens options. The gold bar now carries a little coin beside your gold, and wears the family crimson and gold at the family bar size. Money now reads white with gold, silver and copper letters, on the bar, the Titan button and the tooltip." },
     { "1.0.2", "Tidier About page, shorter button tooltips, and no more login reminder in chat." },
-    { "1.0.1", "A character with a surname now shows their full name in the tooltip's character list." },
 }
 IGOLD.PUBLISHED_LINE = "Published December 19, 2026"
 
@@ -1135,10 +1179,10 @@ function IGOLD.AboutBlocks()
           text = "|cffffd200Ideal Dungeon Level Explorer (IDLE)|r — dungeon timing at a glance: the level you can pick up ALL of a dungeon's quests, and the level you can realistically complete them all. Opens from its minimap button (the Dungeon Finder eye)." },
         { key = "imob",
           text = "|cffffd200Ideal Monster Observation Bank (IMOB)|r — Quietly learns the truth about WoW Forever mobs — what they cast, what they drop, and whether they run — from real fights, and banks it for your tooltips." },
-        { key = "iopen",
-          text = "|cffffd200Ideal One-Click Purveyor, Evaluator & Net (IOPEN)|r — Shows whether the profession items in your bags are worth more disenchanted or sold — labelled prices on every bag tooltip, and one click to process them." },
         { key = "itch",
           text = "|cffffd200Ideal Talent Comparison Helper (ITCH)|r — Shows you, in plain English, exactly what a talent or Legacy build does — every effect, with real numbers — and compares two builds side by side so you can see what you would gain and what you would lose." },
+        { key = "iopen",
+          text = "|cffffd200Ideal One-Click Purveyor, Evaluator & Net (IOPEN)|r — Shows whether the profession items in your bags are worth more disenchanted or sold — labelled prices on every bag tooltip, and one click to process them." },
         { key = "idata",
           text = "|cffffd200Ideal Detailed Analysis & Threat Analyzer (IDATA)|r — Damage, threat and loot-roll meters, with threat on every nameplate." },
         { key = "iecho",
@@ -1699,9 +1743,15 @@ function IGOLD.CreatePanel()
     end)
     panel.barTick = barTick
 
-    panel.tooltipHeading = SettingsHeading(-67, "Tooltip")
+    local factionTick = MakeTick(2, -58, "Show other faction")
+    factionTick:SetScript("OnClick", function()
+        IGOLD.ToggleOtherFaction()
+        panel.refreshSettings()
+    end)
+    panel.factionTick = factionTick
+    panel.tooltipHeading = SettingsHeading(-94, "Tooltip")
     local tooltipNote = settings:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    tooltipNote:SetPoint("TOPLEFT", settings, "TOPLEFT", 2, -87)
+    tooltipNote:SetPoint("TOPLEFT", settings, "TOPLEFT", 2, -114)
     tooltipNote:SetText("Ticked lines show in the tooltip.")
     tooltipNote:SetTextColor(0.92, 0.90, 0.84)
     panel.tooltipNote = tooltipNote
@@ -1712,7 +1762,7 @@ function IGOLD.CreatePanel()
     for i, row in ipairs(IGOLD.TOOLTIP_ROWS) do
         local col = (i > 5) and 268 or 2
         local rowIndex = (i > 5) and (i - 6) or (i - 1)
-        local tick = MakeTick(col, -109 - rowIndex * 27, row.label)
+        local tick = MakeTick(col, -136 - rowIndex * 27, row.label)
         tick.rowKey = row.key
         tick:SetScript("OnClick", function()
             IGOLD.ToggleTooltipRow(row.key)
@@ -1721,6 +1771,67 @@ function IGOLD.CreatePanel()
         tooltipTicks[row.key] = tick
     end
     panel.tooltipTicks = tooltipTicks
+    panel.charactersHeading = SettingsHeading(-272, "Characters")
+    local selectedKey, selectedName
+    local pickBtn = CreateFrame("Button", nil, settings, "BackdropTemplate")
+    HouseBackdrop(pickBtn, 0.23, 0.06, 0.05, HOUSE_EDGE)
+    HouseHighlight(pickBtn); HousePushed(pickBtn)
+    pickBtn:SetSize(220, 24)
+    pickBtn:SetPoint("TOPLEFT", settings, "TOPLEFT", 2, -292)
+    local pickLabel = pickBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    pickLabel:SetPoint("LEFT", pickBtn, "LEFT", 8, 0)
+    pickLabel:SetText("Pick a character")
+    pickLabel:SetTextColor(0.92, 0.90, 0.84)
+    panel.pickLabel = pickLabel
+    local removeBtn = CreateFrame("Button", nil, settings, "BackdropTemplate")
+    HouseBackdrop(removeBtn, 0.23, 0.06, 0.05, HOUSE_EDGE)
+    HouseHighlight(removeBtn); HousePushed(removeBtn)
+    removeBtn:SetSize(90, 24)
+    removeBtn:SetPoint("LEFT", pickBtn, "RIGHT", 8, 0)
+    local removeLabel = removeBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    removeLabel:SetAllPoints(removeBtn)
+    removeLabel:SetText("Remove")
+    removeLabel:SetTextColor(1, 0.87, 0.60)
+    panel.removeBtn = removeBtn
+    pickBtn:SetScript("OnClick", function()
+        local ddCreateInfo = _G.UIDropDownMenu_CreateInfo
+        local ddAddButton = _G.UIDropDownMenu_AddButton
+        local ddInitialize = _G.UIDropDownMenu_Initialize
+        local ddToggle = _G.ToggleDropDownMenu
+        if not (ddCreateInfo and ddAddButton and ddInitialize and ddToggle) then return end
+        if not panel.charMenu then
+            panel.charMenu = CreateFrame("Frame", "IdealGoldOverviewLiveDisplayCharMenu", UIParent, "UIDropDownMenuTemplate")
+            ddInitialize(panel.charMenu, function()
+                local list = {}
+                if IGOLD.db then
+                    for key, rec in pairs(IGOLD.db.characters) do
+                        if key ~= IGOLD.GetCharKey() then
+                            list[#list + 1] = { key = key, name = tostring(rec.name or key) }
+                        end
+                    end
+                end
+                table.sort(list, function(a, b) return a.name < b.name end)
+                for _, item in ipairs(list) do
+                    local info = ddCreateInfo()
+                    info.text = item.name
+                    info.notCheckable = true
+                    info.func = function()
+                        selectedKey, selectedName = item.key, item.name
+                        pickLabel:SetText(item.name)
+                    end
+                    ddAddButton(info)
+                end
+            end)
+        end
+        ddToggle(1, nil, panel.charMenu, pickBtn, 0, 0)
+    end)
+    removeBtn:SetScript("OnClick", function()
+        if selectedKey and IGOLD.RemoveCharacter(selectedKey) then
+            IGOLD.Print("removed " .. tostring(selectedName) .. " from the character list.")
+            selectedKey, selectedName = nil, nil
+            pickLabel:SetText("Pick a character")
+        end
+    end)
 
     -- Every tick mark reads its store fresh, so the page can
     -- never show a stale state however the change was made.
@@ -1730,6 +1841,7 @@ function IGOLD.CreatePanel()
             tooltipTicks[row.key].mark:SetShown(IGOLD.TooltipRowShown(row.key))
         end
         barTick.mark:SetShown(IGOLD.BarShown())
+        factionTick.mark:SetShown(IGOLD.ShowOtherFaction())
         minimapTick.mark:SetShown(not (ui and ui.minimapHidden))
     end
     panel.refreshSettings = RefreshSettings
