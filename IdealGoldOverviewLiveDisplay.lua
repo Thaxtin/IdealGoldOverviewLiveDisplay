@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.1.3" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.1.4" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -353,7 +353,7 @@ function IGOLD.GetRecord(create)
     if record.name == nil then
         record.name = IGOLD.FullName()
     end
-    -- Class + faction stamped on sight (v1.1.3, Thaxtin
+    -- Class + faction stamped on sight (v1.1.4, Thaxtin
     -- 2026-12-29): class colours in the character list, and
     -- other-faction characters hidden unless ticked on.
     if type(UnitClassBase) == "function" then
@@ -666,7 +666,11 @@ function IGOLD.BuildTooltip(tooltip, showControls)
                 end
             end
         end
-        table.sort(rows, function(a, b) return tostring(a.name) < tostring(b.name) end)
+        table.sort(rows, function(a, b)
+            if a == record then return true end
+            if b == record then return false end
+            return tostring(a.name) < tostring(b.name)
+        end)
         if charactersShown then
             tooltip:AddLine("|cffffd200Characters (balances are last known):|r")
             local todayKey = IGOLD.TodayKey()
@@ -1107,11 +1111,11 @@ end
 -- the page caps at the last five versions. The pre-publish
 -- build history lives in git, never on this page.
 IGOLD.WHATS_NEW = {
+    { "1.1.4", "The character you are logged into now sits at the top of the character list." },
     { "1.1.3", "Character names in the tooltip now wear their class colours. Other-faction characters stay hidden unless you tick Show other faction in Settings, where you can also remove a character you no longer have." },
     { "1.1.2", "About page addresses now sit in gold copy boxes, and the minimap coin sits cleaner in its ring." },
     { "1.1.1", "The Titan Panel right-click menu now wears the same solid dark background as every other IGOLD menu." },
     { "1.1.0", "New Settings tab: choose which lines the tooltip shows, with ticks for the minimap button and the gold bar. Right click on the gold bar or either button now opens options. The gold bar now carries a little coin beside your gold, and wears the family crimson and gold at the family bar size. Money now reads white with gold, silver and copper letters, on the bar, the Titan button and the tooltip." },
-    { "1.0.2", "Tidier About page, shorter button tooltips, and no more login reminder in chat." },
 }
 IGOLD.PUBLISHED_LINE = "Published December 19, 2026"
 
