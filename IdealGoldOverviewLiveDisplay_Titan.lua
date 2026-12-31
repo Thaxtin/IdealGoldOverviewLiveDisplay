@@ -95,28 +95,71 @@ local function PrepareTitanMenu()
         pcall(TitanPanelRightClickMenu_AddTitle, IGOLD.NAME)
     end
     if type(TitanPanelRightClickMenu_AddButton) == "function" then
-        local ticks = {
-            { "Show gold bar", function() return IGOLD.BarShown() end,
-              function() IGOLD.ToggleAnchor() end },
-            { "Characters", function() return IGOLD.TooltipRowShown("characters") end,
-              function() IGOLD.ToggleTooltipRow("characters")
+        local ticks = {}
+        -- What-show ticks: every tooltip row, same
+        -- words/order as Settings, same stores (peer
+        -- shape: IMOB TitanPrepareMenu behaviour ticks).
+        for _, row in ipairs(IGOLD.TOOLTIP_ROWS) do
+            local key = row.key
+            ticks[#ticks + 1] = { "Tooltip: " .. row.label,
+              function() return IGOLD.TooltipRowShown(key) end,
+              function() IGOLD.ToggleTooltipRow(key)
                   if IGOLD.panel and IGOLD.panel.refreshSettings then
-                      IGOLD.panel.refreshSettings() end end },
-            { "Total", function() return IGOLD.TooltipRowShown("total") end,
-              function() IGOLD.ToggleTooltipRow("total")
-                  if IGOLD.panel and IGOLD.panel.refreshSettings then
-                      IGOLD.panel.refreshSettings() end end },
-        }
+                      IGOLD.panel.refreshSettings() end end }
+        end
+        ticks[#ticks + 1] = { "Show bar",
+              function() return IGOLD.BarShown() end,
+              function() IGOLD.ToggleAnchor() end }
+        ticks[#ticks + 1] = { "Snap to other Ideal bars",
+              function() return IGOLD.SnapEnabled() end,
+              function() IGOLD.ToggleSnap() end }
+        ticks[#ticks + 1] = { "Lock bar",
+              function() return IGOLD.BarLocked() end,
+              function() IGOLD.ToggleBarLock() end }
         for _, tick in ipairs(ticks) do
             local info = {}
-            info.text = tick[1]
+            -- Cream embedded, same words/order as the bar menu
+            -- (copied: IMOB Titan.lua TitanPrepareMenu ticks).
+            info.text = "|cffebe6d6" .. tick[1] .. "|r"
             info.checked = tick[2]()
+            info.keepShownOnClick = true
             info.func = tick[3]
             pcall(TitanPanelRightClickMenu_AddButton, info)
         end
     end
+    -- Plugin display block (SOP section 28; copied: IMOB
+    -- Titan.lua TitanPrepareMenu): AddControlVars builds
+    -- separator, Show Icon, Show Label Text, Show Colored
+    -- Text, Display on Right Side, spacer, Hide from the
+    -- registry controlVariables (TitanEnteringWorld turns
+    -- ShowColoredText on — TitanLDB defaults it off for LDB
+    -- objects). Fallback mirrors IMOB's older-Titan route,
+    -- widened with the individual toggle helpers so the
+    -- block survives without AddControlVars.
     if type(TitanPanelRightClickMenu_AddControlVars) == "function" then
         pcall(TitanPanelRightClickMenu_AddControlVars, IGOLD.NAME)
+    else
+        if type(TitanPanelRightClickMenu_AddSeparator) == "function" then
+            pcall(TitanPanelRightClickMenu_AddSeparator)
+        end
+        if type(TitanPanelRightClickMenu_AddToggleIcon) == "function" then
+            pcall(TitanPanelRightClickMenu_AddToggleIcon, IGOLD.NAME)
+        end
+        if type(TitanPanelRightClickMenu_AddToggleLabelText) == "function" then
+            pcall(TitanPanelRightClickMenu_AddToggleLabelText, IGOLD.NAME)
+        end
+        if type(TitanPanelRightClickMenu_AddToggleColoredText) == "function" then
+            pcall(TitanPanelRightClickMenu_AddToggleColoredText, IGOLD.NAME)
+        end
+        if type(TitanPanelRightClickMenu_AddToggleRightSide) == "function" then
+            pcall(TitanPanelRightClickMenu_AddToggleRightSide, IGOLD.NAME)
+        end
+        if type(TitanPanelRightClickMenu_AddCommand) == "function" then
+            pcall(TitanPanelRightClickMenu_AddCommand, HIDE or "Hide",
+                IGOLD.NAME, "TitanPanelRightClickMenu_Hide")
+        elseif type(TitanPanelRightClickMenu_AddHide) == "function" then
+            pcall(TitanPanelRightClickMenu_AddHide, IGOLD.NAME)
+        end
     end
 end
 IGOLD.PrepareTitanMenu = PrepareTitanMenu
@@ -126,28 +169,31 @@ local function MenuGenerator(_, root)
     -- Titan-hosted menu keeps Titan's background (scheme defined
     -- HQ 2026-12-24): host frame, flagged gap, never traded for
     -- broker compatibility; our own menus stay solid dark.
-    root:CreateCheckbox("Show gold bar",
+    -- IGROW base order, same as PrepareTitanMenu and the own
+    -- menu: what-show ticks first, then Show bar, Snap, Lock.
+    for _, row in ipairs(IGOLD.TOOLTIP_ROWS) do
+        local key = row.key
+        root:CreateCheckbox("Tooltip: " .. row.label,
+            function() return IGOLD.TooltipRowShown(key) end,
+            function()
+                IGOLD.ToggleTooltipRow(key)
+                if IGOLD.panel and IGOLD.panel.refreshSettings then
+                    IGOLD.panel.refreshSettings()
+                end
+            end)
+    end
+    root:CreateCheckbox("Show bar",
         function()
             local ui = IGOLD.UI()
             return IGOLD.BarShown()
         end,
         function() IGOLD.ToggleAnchor() end)
-    root:CreateCheckbox("Characters",
-        function() return IGOLD.TooltipRowShown("characters") end,
-        function()
-            IGOLD.ToggleTooltipRow("characters")
-            if IGOLD.panel and IGOLD.panel.refreshSettings then
-                IGOLD.panel.refreshSettings()
-            end
-        end)
-    root:CreateCheckbox("Total",
-        function() return IGOLD.TooltipRowShown("total") end,
-        function()
-            IGOLD.ToggleTooltipRow("total")
-            if IGOLD.panel and IGOLD.panel.refreshSettings then
-                IGOLD.panel.refreshSettings()
-            end
-        end)
+    root:CreateCheckbox("Snap to other Ideal bars",
+        function() return IGOLD.SnapEnabled() end,
+        function() IGOLD.ToggleSnap() end)
+    root:CreateCheckbox("Lock bar",
+        function() return IGOLD.BarLocked() end,
+        function() IGOLD.ToggleBarLock() end)
 end
 IGOLD.TitanMenuGenerator = MenuGenerator
 
@@ -162,14 +208,7 @@ function IGOLD.TitanOnClick(frame, button)
         return
     end
     if button ~= "RightButton" then return end
-    local titanTooltip = TitanPanelTooltip
-    if titanTooltip and type(titanTooltip.Hide) == "function" then
-        titanTooltip:Hide()
-    end
-    local gameTooltip = GameTooltip
-    if gameTooltip and type(gameTooltip.Hide) == "function" then
-        gameTooltip:Hide()
-    end
+    if IGOLD.HideHoverTooltips then IGOLD.HideHoverTooltips() end
     local toggle = TitanPanelRightClickMenu_Toggle
     if TitanPresent() and type(toggle) == "function" then
         toggle(frame)
@@ -246,6 +285,7 @@ end
 -- gone, and plain right click opens the options menu, exactly
 -- like the coin (mirror standard).
 local function TitanTooltip(tooltip)
+    if IGOLD.TooltipSuppressed and IGOLD.TooltipSuppressed() then return end
     IGOLD.BuildTooltip(tooltip)
     if tooltip and tooltip.AddLine then
         tooltip:AddLine("|cffb3b3b3Left click: toggle panel|r")
@@ -300,7 +340,7 @@ function IGOLD.RegisterTitanFeed()
         -- plugin under the "Ideal" heading EnsureIdealCategory adds.
         category = "Ideal",
         text = IGOLD.BarText(),
-        label = "IGOLD",
+        label = IGOLD.VERSION:find("-T", 1, true) and "IGOLD |cffff2020T|r" or "IGOLD",
         icon = "Interface\\Icons\\INV_Misc_Coin_02",
         OnTooltipShow = TitanTooltip,
         OnClick = function(frame, button) IGOLD.TitanOnClick(frame, button) end,
@@ -324,5 +364,23 @@ function IGOLD.TitanEnteringWorld()
         entry.menuText_NC = IGOLD.NAME
         entry.menuTextFunction = PrepareTitanMenu
         entry.menuContextFunction = nil
+        -- TitanLDB registers LDB objects with ShowColoredText
+        -- control OFF (TitanLDB.lua registry), so AddControlVars
+        -- would omit Show Colored Text from the Plugin block.
+        -- Turn the control on (IMOB's native registry carries
+        -- ShowIcon/ShowLabelText/ShowColoredText = true); the
+        -- player's saved choice itself is Titan's, untouched.
+        if type(entry.controlVariables) ~= "table" then
+            entry.controlVariables = {}
+        end
+        entry.controlVariables.ShowIcon = true
+        entry.controlVariables.ShowLabelText = true
+        entry.controlVariables.ShowRegularText = true
+        entry.controlVariables.ShowColoredText = true
+        -- Placement too: AddControlVars only builds Display
+        -- on Right Side when this control is on, and a
+        -- registry entry rebuilt without it would silently
+        -- lose the item (TitanMenu.lua AddToggleRightSide).
+        entry.controlVariables.DisplayOnRightSide = true
     end
 end
