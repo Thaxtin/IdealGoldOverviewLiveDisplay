@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.1.5-T" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.1.5" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -507,7 +507,7 @@ function IGOLD.BarText()
     return IGOLD.FormatMoneyColoured(CurrentBalance(record))
 end
 
--- Bar display ticks (v1.1.5-T menu fix, SOP section 28; copied
+-- Bar display ticks (v1.1.5 menu fix, SOP section 28; copied
 -- construction: IMOB Bar.lua AddBarDisplayEntries / RefreshBarText
 -- barShowIcon/barShowLabel/barShowColored stores): the standalone
 -- bar's own Plugin display block. Absent key = shown, so existing
@@ -869,7 +869,7 @@ function IGOLD.ToggleAnchorNoted()
     end
 end
 
--- Menu Hide (v1.1.5-T, IMOB AddBarDisplayEntries Hide): unticks
+-- Menu Hide (v1.1.5, IMOB AddBarDisplayEntries Hide): unticks
 -- Show bar. Idempotent, unlike a plain toggle: this menu also
 -- opens from the coin and broker button while the bar is already
 -- hidden, and Hide there must never bring the bar back.
@@ -1318,7 +1318,7 @@ function IGOLD.ApplySavedPoint(bar)
 end
 
 -- ---------------------------------------------------------------------------
--- Bar snap strip (v1.1.5-T, SOP section 28, Thaxtin 2026-12-30):
+-- Bar snap strip (v1.1.5, SOP section 28, Thaxtin 2026-12-30):
 -- standalone Ideal bars snap end to end into one strip.
 -- Copied: CURRENT IDATA redesign verbatim in mechanism --
 -- Logic.lua constants/hysteresis 2630-2656, BarSnapSide
