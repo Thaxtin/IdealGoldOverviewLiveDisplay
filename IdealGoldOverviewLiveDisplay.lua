@@ -24,7 +24,7 @@
 local ADDON_NAME, IGOLD = ...
 
 IGOLD.NAME = "Ideal Gold Overview, Live Display"
-IGOLD.VERSION = "1.1.5" -- must match the .toc Version; display reads the .toc
+IGOLD.VERSION = "1.1.6" -- must match the .toc Version; display reads the .toc
 
 local DB_NAME = "IdealGoldOverviewLiveDisplayDB"
 
@@ -507,7 +507,7 @@ function IGOLD.BarText()
     return IGOLD.FormatMoneyColoured(CurrentBalance(record))
 end
 
--- Bar display ticks (v1.1.5 menu fix, SOP section 28; copied
+-- Bar display ticks (v1.1.6 menu fix, SOP section 28; copied
 -- construction: IMOB Bar.lua AddBarDisplayEntries / RefreshBarText
 -- barShowIcon/barShowLabel/barShowColored stores): the standalone
 -- bar's own Plugin display block. Absent key = shown, so existing
@@ -869,7 +869,7 @@ function IGOLD.ToggleAnchorNoted()
     end
 end
 
--- Menu Hide (v1.1.5, IMOB AddBarDisplayEntries Hide): unticks
+-- Menu Hide (v1.1.6, IMOB AddBarDisplayEntries Hide): unticks
 -- Show bar. Idempotent, unlike a plain toggle: this menu also
 -- opens from the coin and broker button while the bar is already
 -- hidden, and Hide there must never bring the bar back.
@@ -1318,7 +1318,7 @@ function IGOLD.ApplySavedPoint(bar)
 end
 
 -- ---------------------------------------------------------------------------
--- Bar snap strip (v1.1.5, SOP section 28, Thaxtin 2026-12-30):
+-- Bar snap strip (v1.1.6, SOP section 28, Thaxtin 2026-12-30):
 -- standalone Ideal bars snap end to end into one strip.
 -- Copied: CURRENT IDATA redesign verbatim in mechanism --
 -- Logic.lua constants/hysteresis 2630-2656, BarSnapSide
@@ -3144,7 +3144,7 @@ end
 -- the page caps at the last five versions. The pre-publish
 -- build history lives in git, never on this page.
 IGOLD.WHATS_NEW = {
-    { "1.1.5", "The gold bar now snaps end to end with other Ideal bars into one strip. Drag the left end to move the strip; drag a bar away to break it loose or rearrange it, then drop to seat it. Hiding a piece closes the gap. Turn it off with Snap to other Ideal bars in Settings or the right-click menu, and Lock bar there stops the bar being dragged. Money now shows gold, silver and copper coin icons everywhere instead of coloured letters." },
+    { "1.1.6", "The gold bar now snaps end to end with other Ideal bars into one strip. Drag the left end to move the strip; drag a bar away to break it loose or rearrange it, then drop to seat it. Hiding a piece closes the gap. Turn it off with Snap to other Ideal bars in Settings or the right-click menu, and Lock bar there stops the bar being dragged. Money now shows gold, silver and copper coin icons everywhere instead of coloured letters." },
     { "1.1.4", "The character you are logged into now sits at the top of the character list." },
     { "1.1.3", "Character names in the tooltip now wear their class colours. Other-faction characters stay hidden unless you tick Show other faction in Settings, where you can also remove a character you no longer have." },
     { "1.1.2", "About page addresses now sit in gold copy boxes, and the minimap coin sits cleaner in its ring." },
@@ -3787,7 +3787,7 @@ function IGOLD.CreatePanel()
     end)
     panel.factionTick = factionTick
 
-    -- Snap to other Ideal bars (v1.1.5, SOP section 28): on by
+    -- Snap to other Ideal bars (v1.1.6, SOP section 28): on by
     -- default; off, the bar never grabs and is never grabbed.
     -- Same store as the right-click menu tick.
     local snapTick = MakeTick(2, -85, "Snap to other Ideal bars")
